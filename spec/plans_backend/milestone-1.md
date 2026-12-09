@@ -85,6 +85,12 @@ Commit ל-`main`, ואחריו Vercel מעדכן את הלינק החי.
 
 **נשאר במיילסטון:** מפתחות (Anthropic, Pexels, `service_role`), SMTP של Gmail, ואישור סופי.
 
-## מפתחות: התקדמות (09.12.2026)
-- **Anthropic:** חשבון ב-Console קיים. נטען קרדיט של $5, בלי Auto-reload. התקרה החודשית של הארגון: $10. **הצעד הבא:** Create API key, ומיד אחר כך שמירה ב-Vercel (`ANTHROPIC_API_KEY`, ו-`ANTHROPIC_MODEL` = `claude-haiku-5-5`).
-- עוד לא נעשו: Pexels, `SUPABASE_URL` ו-`SUPABASE_SERVICE_ROLE_KEY` ב-Vercel, `AI_DAILY_LIMIT`, `.env.local`, SMTP של Gmail.
+## מפתחות (09.12.2026)
+- **Anthropic:** קרדיט $5, בלי Auto-reload, תקרה חודשית $10. מפתח `tripwise-vercel`, בתוקף עד 30.6.2027 (לחדש לפני כן אם הפרויקט עוד בשימוש).
+- **ב-Vercel (Environment Variables):**
+  - Config, בכל הסביבות: `ANTHROPIC_MODEL` = `claude-haiku-5-5`, `AI_DAILY_LIMIT` = `50`, `SUPABASE_URL`.
+  - Secret: `ANTHROPIC_API_KEY` (Production, Preview, Development), `SUPABASE_SERVICE_ROLE_KEY` (Production ו-Preview בלבד; מפתח מסוג `sb_secret_` מ-Supabase → API Keys).
+- **Redeploy:** לא נדרש עכשיו, כי אין עדיין קוד שקורא את המשתנים. הדחיפה הבאה תבנה עם כולם.
+- **Pexels:** בדף ה-API כתוב שהנפקת מפתחות חדשים מושהית. **הוחלט:** לדחות את מאגר התמונות השני ל-Milestone 4, ואז לבדוק אם Pexels חזרה, או לבחור חלופה (Unsplash, Wikimedia Commons או Openverse). עד אז: ויקיפדיה ← תמונת ברירת מחדל.
+- **`.env.local`:** נדחה ל-Milestone 4. שם ייווצר מפתח Anthropic נפרד, `tripwise-dev`, לבדיקה במחשב.
+- **נשאר במיילסטון:** SMTP של Gmail, ואישור סופי.
