@@ -27,6 +27,15 @@
 ## משתני סביבה ב-Vercel (המשתמשת מוסיפה בעצמה)
 `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (`claude-haiku-5-5`), `PEXELS_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_DAILY_LIMIT` (50). `.env.example` מכיל רק את השמות, בלי ערכים.
 
+## הדרכה לפתיחת מפתחות ושמירתם (המשתמשת לא עשתה זאת קודם)
+Claude מנחה **צעד אחר צעד, מסך אחרי מסך**: איפה לוחצים, מה בוחרים ומה מעתיקים. ממתינים ל"בוצע" אחרי כל צעד. Claude לא רואה את המפתח ולא מבקש אותו: המשתמשת מעתיקה אותו ישר מהאתר אל Vercel או אל `.env.local`.
+- **Anthropic (`ANTHROPIC_API_KEY`), ב-Milestone 1:** פתיחת חשבון ב-Claude Console, טעינת קרדיט (5$), הגדרת תקרת הוצאה חודשית, יצירת מפתח API, והעתקתו מיד (הוא מוצג פעם אחת בלבד).
+- **Pexels (`PEXELS_API_KEY`), ב-Milestone 1:** פתיחת חשבון ב-Pexels, בקשת מפתח API (טופס קצר על הפרויקט), והעתקת המפתח.
+- **Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`), ב-Milestone 1:** איפה בדשבורד נמצאים כתובת הפרויקט, המפתח הציבורי (נכנס ל-`js/config.js`) ומפתח ה-`service_role` (רק ל-Vercel, אף פעם לא לקובץ ולא לצ'אט).
+- **שמירה ב-Vercel:** Project → Settings → Environment Variables. לכל משתנה: שם, ערך, וסימון הסביבות (Production, Preview, Development). אחרי שמירה צריך Redeploy כדי שהפונקציה תראה את הערך. Claude מסביר איך לוודא שזה עבד בלי לחשוף את הערך.
+- **שמירה במחשב (`.env.local`) לבדיקה עם `vercel dev`:** איך פותחים את הקובץ, מה כותבים בו (שם=ערך, שורה לכל משתנה), ושהוא לא נדחף ל-GitHub (`.gitignore`). אפשר גם `vercel env pull`.
+- **אם מפתח דלף** (למשל הודבק בצ'אט או ב-commit): מבטלים אותו באתר של הספק, יוצרים חדש ומעדכנים ב-Vercel.
+
 ## כללים לכל המיילסטונים
 - ארבעה שלבים: **תכנון, בנייה, הרצה** (בכתובת Vercel או במחשב עם `vercel dev`, לפי בחירתך), **דחיפה** (לינק חי ב-Vercel).
 - תיעוד אחרי תכנון ובנייה: `spec/plans_backend/milestone-N.md`. שיחה חדשה לכל מיילסטון, באותו שם.
@@ -42,7 +51,7 @@
 - **המטרה:** האתר חי ב-Vercel, ואפשר להירשם, לאשר במייל, להיכנס ולצאת. המסכים עדיין על נתוני דמה.
 - **מה מממשים:**
   - תכנון: עדכון F14 ב-PRD, מסכי הכניסה ב-DESIGN, וסעיפים 5 ו-6 ב-ARCHITECTURE (Supabase Auth, Anthropic במקום Gemini).
-  - הנחיה צעד אחר צעד: ייבוא הריפו ל-Vercel, הוספת משתני הסביבה (את עושה בעצמך), ועדכון `.env.example` לשמות החדשים.
+  - הנחיה צעד אחר צעד: ייבוא הריפו ל-Vercel, **פתיחת מפתחות Anthropic ו-Pexels ושמירתם ב-Vercel וב-`.env.local`** (לפי "הדרכה לפתיחת מפתחות" למעלה, את עושה בעצמך), ועדכון `.env.example` לשמות החדשים.
   - `package.json` בשורש עם `"type": "module"`.
   - הנחיה: הקמת פרויקט Supabase, הגדרות Auth (הרשמה, אישור מייל, אורך סיסמה מינימלי), וכתובת Vercel כ-Site URL וכ-Redirect URL.
   - `js/config.js` עם כתובת הפרויקט והמפתח הציבורי בלבד.

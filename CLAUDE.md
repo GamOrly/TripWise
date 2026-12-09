@@ -26,6 +26,7 @@
 - מפתח ה-production נשמר על ידי המשתמשת ב-Vercel. מפתח ה-dev היא מדביקה בעצמה ב-`.env.local`.
 - `.claude/settings.json` חוסם קריאה של `.env` ו-`.env.*`. `.env.example` מכיל רק שמות משתנים, בלי ערכים (מתעדכן ב-Milestone 1 לשמות החדשים).
 - מפתח `service_role` של Supabase לא נכנס לשום קובץ. הוא נשמר רק ב-Environment Variables של Vercel (המשתמשת מוסיפה), ומשמש רק את השרת. המפתח הציבורי (anon) וכתובת הפרויקט מותרים ב-`js/config.js`.
+- **המשתמשת לא פתחה מפתחות API קודם.** להנחות אותה צעד אחר צעד, מסך אחרי מסך, איך לפתוח כל מפתח (Anthropic, Pexels, Supabase) ואיפה לשמור אותו (Vercel → Settings → Environment Variables, ו-`.env.local`), לפי "הדרכה לפתיחת מפתחות" ב-roadmap. לחכות ל"בוצע" אחרי כל צעד.
 - **אסור להקליד סיסמאות**: המשתמשת מתחברת בעצמה (`gh auth login --web`, `vercel login` וכו').
 
 ## מסמכי הספק (spec/)
