@@ -84,3 +84,7 @@ Commit ל-`main`, ואחריו Vercel מעדכן את הלינק החי.
 | חיפוש סודות בריפו | נקי |
 
 **נשאר במיילסטון:** מפתחות (Anthropic, Pexels, `service_role`), SMTP של Gmail, ואישור סופי.
+
+## מפתחות: התקדמות (09.12.2026)
+- **Anthropic:** חשבון ב-Console קיים. נטען קרדיט של $5, בלי Auto-reload. התקרה החודשית של הארגון: $10. **הצעד הבא:** Create API key, ומיד אחר כך שמירה ב-Vercel (`ANTHROPIC_API_KEY`, ו-`ANTHROPIC_MODEL` = `claude-haiku-5-5`).
+- עוד לא נעשו: Pexels, `SUPABASE_URL` ו-`SUPABASE_SERVICE_ROLE_KEY` ב-Vercel, `AI_DAILY_LIMIT`, `.env.local`, SMTP של Gmail.
