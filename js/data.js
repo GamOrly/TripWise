@@ -452,7 +452,12 @@ export async function saveTrip(tripRow) {
 export async function getTripForViewing(id) {
   const trip = await getTrip(id);
   if (!trip || trip.status !== 'saved') return null;
-  if (await getSession()) return { trip, mode: 'owner' };
+  if (await getSession()) {
+    // Signed out later (Back/Forward restores this page from the browser's cache, or another tab signs out):
+    // load the page again, so it shows only what a visitor may see.
+    watchSession(() => location.reload());
+    return { trip, mode: 'owner' };
+  }
   if (!trip.is_shared) return null;
   // A visitor sees only what was saved, never a change the owner has not saved yet.
   delete trip.pending;
@@ -931,28 +936,32 @@ function toSignIn() {
   location.replace(arrivedWithExpiredLink() ? 'login.html?link=expired' : 'login.html');
 }
 
-let guarded = false;
+let watching = null;
 
-// Sends a visitor without a session to the sign-in page. After Sign out, "Back" can restore an owner page from
-// the browser's cache without running this again, so the page is hidden and checked again when it comes back,
-// and a sign-out in another tab leaves this one too.
+// After Sign out, Back or Forward can restore a signed-in page from the browser's cache without running its
+// script again. The page is hidden and checked again when it comes back, and a sign-out in another tab is
+// noticed too. `onLost` runs when the session is gone.
+function watchSession(onLost) {
+  if (watching) return;
+  watching = onLost;
+  window.addEventListener('pageshow', async (e) => {
+    if (!e.persisted) return;
+    document.documentElement.style.visibility = 'hidden';
+    if (await getSession()) document.documentElement.style.visibility = '';
+    else watching();
+  });
+  db.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') watching();
+  });
+}
+
+// Sends a visitor without a session to the sign-in page.
 export async function requireOwner() {
   const session = await getSession();
   if (!session) {
     toSignIn();
     return null;
   }
-  if (!guarded) {
-    guarded = true;
-    window.addEventListener('pageshow', async (e) => {
-      if (!e.persisted) return;
-      document.documentElement.style.visibility = 'hidden';
-      if (await getSession()) document.documentElement.style.visibility = '';
-      else toSignIn();
-    });
-    db.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') toSignIn();
-    });
-  }
+  watchSession(toSignIn);
   return session;
 }
