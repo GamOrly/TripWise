@@ -68,3 +68,19 @@ Commit ל-`main`, ואחריו Vercel מעדכן את הלינק החי.
 - **טקסט שנוסף:** "Choose a password that is different from your current one." כשסיסמה חדשה זהה לישנה. נוסף לרשימה ב-PRD.
 - **קישור אישור שפג** שנפתח ב-`index.html` מעביר ל-`login.html?link=expired`, ושם מוצג "This link has expired or was already used.".
 - **נבדק מקומית (375px):** מסכי Sign in, Create account, Forgot password ו-Set new password (קישור שפג). שגיאות שדה. כניסה עם מייל שלא קיים מול Supabase האמיתי מציגה "Email or password is incorrect.". `create.html` ו-`plan.html` בלי session מעבירים ל-`login.html`. חיפוש סודות בריפו: נקי.
+
+## הרצה בכתובת Vercel (09.12.2026)
+| בדיקה | תוצאה |
+|---|---|
+| כל הדפים נפתחים ב-https://tripwise-pi-tan.vercel.app, ודחיפה ל-`main` מעדכנת לבד | עבר |
+| הרשמה ← מייל אישור ← לחיצה (בטלפון) ← My Trips. הקישור עובד גם במכשיר אחר | עבר |
+| כניסה במחשב עם מייל וסיסמה ← My Trips | עבר |
+| סיסמה שגויה ומייל שלא קיים: "Email or password is incorrect." | עבר |
+| Sign out ← מסך הכניסה. "חזרה" לא זמינה, כי אין דף קודם | עבר |
+| Sign out ואז "קדימה" לדף טיול: נמצא באג (הדף חזר מהזיכרון במצב בעלים). תוקן: `trip.html` נטען מחדש כצופה, ו-Italy מציג "This trip is not available." (נבדק במחשב עם כניסה מדומה) | עבר אחרי תיקון |
+| איפוס סיסמה: Forgot password ← מייל ← Set a new password ← "Your password was updated." ← My Trips | עבר |
+| אחרי האיפוס: הסיסמה הישנה נדחית, והחדשה עובדת | עבר |
+| `create.html` ו-`plan.html` בלי session מעבירים ל-`login.html` | עבר |
+| חיפוש סודות בריפו | נקי |
+
+**נשאר במיילסטון:** מפתחות (Anthropic, Pexels, `service_role`), SMTP של Gmail, ואישור סופי.
