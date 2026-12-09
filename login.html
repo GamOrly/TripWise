@@ -20,39 +20,81 @@
     <p class="signin__tagline">Plan meaningful trips, one day at a time.</p>
   </div>
 
-  <!-- Screens 01 and 17: the email form -->
-  <form class="signin__card" id="signin-form" novalidate>
+  <!-- Screens 01 and 17: Sign in -->
+  <form class="signin__card" id="signin" novalidate>
     <div>
-      <h2 class="signin__title">Sign in</h2>
-      <p class="signin__intro">Enter your email and we'll send you a sign-in link. No password needed.</p>
+      <h2 class="signin__title" tabindex="-1">Sign in</h2>
+      <p class="signin__intro">Welcome back. Sign in to see your trips.</p>
     </div>
-    <div class="tw-field" id="email-field">
-      <label class="tw-label" for="email">Email</label>
-      <div class="tw-input">
-        <svg class="tw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-        <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
+    <div class="tw-notice tw-notice--error signin__notice" data-notice role="alert" hidden></div>
+    <div class="tw-notice tw-notice--info signin__notice" id="unconfirmed" role="status" hidden>
+      <p>Please confirm your email first. Check your inbox for the link.</p>
+      <button type="button" class="signin__link" id="resend">Send the link again</button>
+    </div>
+    <div class="tw-field" data-field="email">
+      <label class="tw-label" for="signin-email">Email</label>
+      <div class="tw-input" data-icon="mail">
+        <input id="signin-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
       </div>
-      <p class="tw-field__error" id="email-error" role="alert" hidden>
-        <svg class="tw-icon tw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
-        <span id="email-error-text"></span>
-      </p>
-      <p class="signin__hint" id="email-hint" aria-live="polite" hidden>
-        Did you mean <button type="button" class="signin__hint-btn" id="email-hint-btn"></button>?
-      </p>
     </div>
-    <button type="submit" class="tw-btn tw-btn--primary tw-btn--block signin__submit">Send sign-in link</button>
+    <div class="tw-field" data-field="password">
+      <label class="tw-label" for="signin-password">Password</label>
+      <div class="tw-input" data-icon="lock">
+        <input id="signin-password" type="password" autocomplete="current-password">
+      </div>
+      <button type="button" class="signin__link signin__forgot" data-go="forgot">Forgot password?</button>
+    </div>
+    <button type="submit" class="tw-btn tw-btn--primary tw-btn--block signin__submit">Sign in</button>
+    <p class="signin__switch">New to Tripwise? <button type="button" class="signin__link" data-go="signup">Create an account</button></p>
   </form>
 
-  <!-- Screen 18: link sent -->
-  <section class="signin__card signin__card--sent" id="signin-sent" aria-labelledby="sent-title" hidden>
-    <span class="signin__mail-tile" aria-hidden="true">
-      <svg class="tw-icon" viewBox="0 0 24 24" style="width:28px;height:28px"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-    </span>
+  <!-- Screen 19: Create account -->
+  <form class="signin__card" id="signup" novalidate hidden>
+    <div>
+      <h2 class="signin__title" tabindex="-1">Create account</h2>
+      <p class="signin__intro">Plan family trips, one day at a time.</p>
+    </div>
+    <div class="tw-notice tw-notice--error signin__notice" data-notice role="alert" hidden></div>
+    <div class="tw-field" data-field="email">
+      <label class="tw-label" for="signup-email">Email</label>
+      <div class="tw-input" data-icon="mail">
+        <input id="signup-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
+      </div>
+    </div>
+    <div class="tw-field" data-field="password" data-new-password>
+      <label class="tw-label" for="signup-password">Password</label>
+      <div class="tw-input" data-icon="lock">
+        <input id="signup-password" type="password" autocomplete="new-password" aria-describedby="signup-password-help">
+      </div>
+      <p class="signin__help" id="signup-password-help">At least 8 characters.</p>
+    </div>
+    <button type="submit" class="tw-btn tw-btn--primary tw-btn--block signin__submit">Create account</button>
+    <p class="signin__switch">Already have an account? <button type="button" class="signin__link" data-go="signin">Sign in</button></p>
+  </form>
+
+  <!-- Screen 20: Forgot password -->
+  <form class="signin__card" id="forgot" novalidate hidden>
+    <div>
+      <h2 class="signin__title" tabindex="-1">Reset your password</h2>
+      <p class="signin__intro">Enter your email and we'll send you a link to set a new password.</p>
+    </div>
+    <div class="tw-notice tw-notice--error signin__notice" data-notice role="alert" hidden></div>
+    <div class="tw-field" data-field="email">
+      <label class="tw-label" for="forgot-email">Email</label>
+      <div class="tw-input" data-icon="mail">
+        <input id="forgot-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
+      </div>
+    </div>
+    <button type="submit" class="tw-btn tw-btn--primary tw-btn--block signin__submit">Send reset link</button>
+    <button type="button" class="tw-btn tw-btn--text" data-go="signin">Back to sign in</button>
+  </form>
+
+  <!-- Screen 18: Check your email -->
+  <section class="signin__card signin__card--sent" id="sent" aria-labelledby="sent-title" hidden>
+    <span class="signin__mail-tile" id="sent-tile" aria-hidden="true"></span>
     <h2 class="signin__title" id="sent-title" tabindex="-1">Check your email</h2>
-    <p class="signin__sent-text">If <b id="sent-email"></b> has access to Tripwise, we sent a sign-in link to it. The link works for 1 hour.</p>
-    <!-- Demo only: stands in for the link in the email. Removed when real sign-in is connected. -->
-    <button type="button" class="tw-btn tw-btn--secondary tw-btn--block signin__demo" id="open-link">Prototype: open the link</button>
-    <button type="button" class="tw-btn tw-btn--text" id="different-email">Use a different email</button>
+    <p class="signin__sent-text" id="sent-text"></p>
+    <button type="button" class="tw-btn tw-btn--text" data-go="signin">Back to sign in</button>
   </section>
 </main>
 </body>

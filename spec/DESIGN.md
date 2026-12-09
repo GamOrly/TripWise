@@ -1,7 +1,7 @@
 # DESIGN: TripWise
 
 מבוסס על: `product-10-definitions.md`, `PRD.md`, ושלוש התמונות שלמטה.
-עודכן: 20.10.2026. עודכן: 25.10.2026 (לפי פידבק המרצה וה-Wireframes וה-Mockups החדשים: 8 מסכים, כרטיס גדול לטיול הקרוב, מסך פירוט אחד, ומסך "Trip" אחד במקום מסך טיול ומסך סיכום). עודכן: 02.11.2026 (לפי קנבס העיצוב: כפתור החלפה בתוך כל כרטיס פעילות, פורמט תאריך יום-חודש-שנה, "Flexible ± N days", 8 מסכי מצבים חדשים לפי טקסטי ה-PRD, וצבעים וסולם טיפוגרפיה שנוספו לניגודיות ולמובייל). עודכן: 02.11.2026 (מסך כניסה עם מייל בלבד וקישור כניסה, בדיקת תקינות של המייל, מסכים 17 ו-18)
+עודכן: 20.10.2026. עודכן: 25.10.2026 (לפי פידבק המרצה וה-Wireframes וה-Mockups החדשים: 8 מסכים, כרטיס גדול לטיול הקרוב, מסך פירוט אחד, ומסך "Trip" אחד במקום מסך טיול ומסך סיכום). עודכן: 02.11.2026 (לפי קנבס העיצוב: כפתור החלפה בתוך כל כרטיס פעילות, פורמט תאריך יום-חודש-שנה, "Flexible ± N days", 8 מסכי מצבים חדשים לפי טקסטי ה-PRD, וצבעים וסולם טיפוגרפיה שנוספו לניגודיות ולמובייל). עודכן: 02.11.2026 (מסך כניסה עם מייל בלבד וקישור כניסה, בדיקת תקינות של המייל, מסכים 17 ו-18). עודכן: 09.12.2026 (בקאנד, Milestone 1: הרשמה וכניסה עם סיסמה, שכחתי סיסמה, סיסמה חדשה ויציאה; מסכים 17 ו-18 עודכנו, ונוספו 19–22. המסכים החדשים נבנים מהרכיבים הקיימים ולא צוירו בקנבס)
 
 ## קנבס העיצוב
 העיצוב המדויק נמצא בקנבס "Tripwise — App Design". יש בו שלוש שורות:
@@ -21,7 +21,7 @@
 
 | # בתמונה | הכותרת בתמונה | המסך ב-PRD |
 |---|---|---|
-| 1 | Sign in (מסך הכניסה, בלי כותרת) | טופס כניסה (F14). **עודכן:** מייל בלבד, בלי סיסמה |
+| 1 | Sign in (מסך הכניסה, בלי כותרת) | טופס כניסה (F14). **עודכן 09.12.2026:** מייל וסיסמה, עם קישורים להרשמה ולשכחתי סיסמה |
 | 2 | My Trips | המסך הראשי: רשימת טיולים (F1) |
 | 3 | Create a New Trip | מסך יצירת טיול (F3) |
 | 4 | Choose Your Route | מסך השוואת אפשרויות (F7) |
@@ -32,13 +32,39 @@
 
 ## 1. Screens
 
-### טופס כניסה (Sign in)
-- המטרה: כניסה של הבעלים, שנוצרה ידנית ב-Supabase, **בלי סיסמה**: היא מקבלת קישור כניסה למייל (F14). אין הרשמה, אין סיסמאות ואין כניסה עם Google.
-- מה יש במסך: תמונת רקע של יפן (הר פוג'י, פגודה ופריחת דובדבן) על כל המסך. שם המוצר "Tripwise" בגופן הכותרות, ומתחתיו השורה "Plan meaningful trips, one day at a time.". בתחתית כרטיס לבן (רדיוס 24) ובו: הכותרת "Sign in", השורה "Enter your email and we'll send you a sign-in link. No password needed.", שדה Email (אייקון מעטפה, placeholder: you@example.com, מקלדת מייל), וכפתור ראשי Coral "Send sign-in link" לכל הרוחב. אין שדה סיסמה.
-- מה קורה במסך:
-  - לחיצה על "Send sign-in link" בודקת קודם את המייל. שדה ריק: "Enter your email address.". מייל לא תקין: "Enter a valid email address, like you@example.com.". ההודעה מופיעה מתחת לשדה, עם אייקון התראה, בצבע Error Text, והשדה מקבל מסגרת Error (מסך 17). ההודעה נעלמת כשמתחילים להקליד.
-  - מייל תקין: הכרטיס מתחלף ל-"Check your email" (מסך 18): אריח מעטפה, הכותרת, והשורה "If [email] has access to Tripwise, we sent a sign-in link to it. The link works for 1 hour.", וכפתור טקסט "Use a different email" שמחזיר לטופס. אותו נוסח מוצג לכל מייל תקין, כדי לא לחשוף איזה מייל רשום.
-  - לחיצה על הקישור במייל פותחת את האפליקציה מחוברת, ב-My Trips.
+### מסכי הכניסה (Sign in, Create account, Forgot password, Set new password)
+- המטרה: הרשמה עצמית, כניסה, שחזור סיסמה ויציאה (F14). אין כניסה עם Google.
+- **מבנה משותף לכל מסכי הכניסה:** כמו המסך המקורי. תמונת רקע של יפן (הר פוג'י, פגודה ופריחת דובדבן) על כל המסך, שם המוצר "Tripwise" בגופן הכותרות ומתחתיו "Plan meaningful trips, one day at a time.", ובתחתית כרטיס לבן (רדיוס 24). רק תוכן הכרטיס מתחלף בין המסכים. אין חץ חזרה; כל כרטיס משני כולל כפתור טקסט שמחזיר ל-Sign in.
+- **שדות:** רכיב השדה הקיים (`tw-field`, `tw-input`). Email עם אייקון מעטפה, placeholder `you@example.com` ומקלדת מייל. Password עם אייקון מנעול ובקצה השני כפתור עין (Show password / Hide password) שמציג ומסתיר את הסיסמה, מטרת לחיצה של 44px. `autocomplete`: `email`, `current-password` בכניסה, `new-password` בהרשמה ובסיסמה חדשה.
+- **שגיאת שדה:** מתחת לשדה, עם אייקון התראה, בצבע Error Text, והשדה מקבל מסגרת Error (מסך 17). נעלמת כשמתחילים להקליד.
+- **שגיאה כללית** (סיסמה שגויה, תקלה, יותר מדי ניסיונות): תיבת השגיאה הקיימת (כמו במסך 11) בראש הכרטיס, מעל השדות.
+- **כפתור ראשי:** Coral לכל הרוחב. בזמן שליחה הוא לא זמין ומציג ספינר, כדי למנוע שליחה כפולה.
+
+**Sign in (מסך 1)**
+- הכותרת "Sign in", השורה "Welcome back. Sign in to see your trips.", שדה Email, שדה Password, ומתחתיו מימין כפתור טקסט "Forgot password?". כפתור ראשי "Sign in". בתחתית הכרטיס: "New to Tripwise?" וכפתור טקסט "Create an account".
+- כניסה מוצלחת: My Trips. כניסה שנכשלה: "Email or password is incorrect." בתיבת השגיאה, והסיסמה מתרוקנת. מייל שלא אושר: תיבת מידע "Please confirm your email first. Check your inbox for the link." עם כפתור טקסט "Send the link again".
+- מי שכבר מחובר ופותח את המסך עובר ישר ל-My Trips.
+
+**Create account (מסך 19)**
+- הכותרת "Create account", השורה "Plan family trips, one day at a time.", שדה Email, שדה Password עם שורת עזר "At least 8 characters." מתחתיו (הופכת לשגיאה אם הסיסמה קצרה). כפתור ראשי "Create account". בתחתית: "Already have an account?" וכפתור טקסט "Sign in".
+- אחרי שליחה: "Check your email" (מסך 18).
+
+**Check your email (מסך 18)**
+- אריח מעטפה, הכותרת "Check your email", שורת הסבר לפי המקרה, וכפתור טקסט "Back to sign in".
+- אחרי הרשמה: "We sent a confirmation link to [email]. Open it to finish creating your account."
+- אחרי בקשת איפוס: "If [email] has a Tripwise account, we sent a link to set a new password."
+- המייל מוצג מודגש. אותו נוסח לכל מייל תקין.
+
+**Forgot password (מסך 20)**
+- הכותרת "Reset your password", השורה "Enter your email and we'll send you a link to set a new password.", שדה Email (ממולא מראש אם הוקלד במסך הכניסה), כפתור ראשי "Send reset link", וכפתור טקסט "Back to sign in".
+
+**Set new password (מסך 21)**
+- נפתח מהקישור במייל, בדף נפרד (`reset-password.html`) עם אותו מבנה. הכותרת "Set a new password", שדה "New password" עם "At least 8 characters.", וכפתור ראשי "Save password".
+- אחרי שמירה: הודעת הצלחה קצרה "Your password was updated." ומעבר ל-My Trips.
+- קישור שפג או נוצל (מסך 22): הכותרת "Set a new password", השורה "This link has expired or was already used.", וכפתור ראשי "Send a new link" שפותח את Forgot password.
+
+**Sign out**
+- כפתור טקסט קטן "Sign out" בכותרת של My Trips, ליד "Create trip" (קיים מהפרונט). מעביר ל-Sign in.
 
 ### המסך הראשי: רשימת טיולים (My Trips)
 - המטרה: לראות את כל הטיולים במקום אחד, עם הטיול הקרוב בראש, ולהתחיל טיול חדש.
@@ -75,7 +101,7 @@
 - מה קורה במסך: הפעלת "Shared" מסמנת את הטיול כמשותף, וכתובת המסך הזה היא קישור הצפייה (הנחה 5 ב-PRD). "Add flight" ו-"Add hotel" פותחים חלון שעולה מתחתית המסך (bottom sheet, מסכים 14 ו-15), והפרטים מוצגים אחר כך כתצוגה סטטית בלבד (F17, F18, מסך 16). ההערות נשמרות בשורת הטיול (F19). צופה בלי כניסה רואה את אותו מסך בלי מתג ובלי פעולות הוספה או עריכה. טיול שלא סומן משותף מציג לצופה "This trip is not available." (F11). ב-MVP בלי ה-Should, המסך מציג רק את המסלול ואת השיתוף.
 
 ### ניווט בין המסכים
-- ה-Flow המרכזי, לפי סדר התמונות: Sign in ← My Trips ← Create a New Trip ← Choose Your Route ← Trip Details ⇄ Edit Activity ← (Save as trip) ← My Trips ← Trip.
+- ה-Flow המרכזי, לפי סדר התמונות: Sign in (או Create account ← אישור במייל) ← My Trips ← Create a New Trip ← Choose Your Route ← Trip Details ⇄ Edit Activity ← (Save as trip) ← My Trips ← Trip.
 - My Trips הוא הבית. לחיצה על כרטיס טיול פותחת את מסך Trip של אותו טיול. הכפתור "Create trip" פותח את מסך היצירה.
 - בכל מסך חוץ מ-Sign in ו-My Trips יש חץ חזרה בפינה השמאלית העליונה.
 - עריכה ברמת יום: מ-Trip Details, הכפתור "Replace activity" שבתוך כרטיס פעילות פותח את Edit Activity עבור הפעילות הזו, ו-"Replace whole day" נשאר באותו מסך ומחליף את היום. "Replace activity" ו-"Cancel" ב-Edit Activity חוזרים ל-Trip Details.
@@ -95,8 +121,12 @@
 | 14 | Add flights | חלון מתחתית המסך. שני חלקים, OUTBOUND ו-RETURN (הלוך ושוב, F17). בכל חלק: From, To, Date & time (התאריך מבורר תאריכים), Flight no. כפתור "Save". |
 | 15 | Add hotel | חלון מתחתית המסך. Hotel name, Check-in, Check-out (F18). כפתור "Save". |
 | 16 | Trip: אחרי הזנה | התצוגה הסטטית: כרטיס טיסה לכל כיוון (קוד שדה, שעה ומספר טיסה), כרטיס לכל מלון (שם, תאריכים ומספר לילות), והערות. |
-| 17 | Sign in: מייל לא תקין | שדה המייל עם מסגרת Error והודעה "Enter a valid email address, like you@example.com." מתחתיו. |
-| 18 | Sign in: הקישור נשלח | הכרטיס "Check your email" עם המייל שהוזן ו-"Use a different email". |
+| 17 | Sign in: מייל לא תקין | שדה המייל עם מסגרת Error והודעה "Enter a valid email address, like you@example.com." מתחתיו. אותו סגנון לשאר שגיאות השדות. |
+| 18 | Check your email | אריח מעטפה, "Check your email", הנוסח לפי המקרה (הרשמה או איפוס) עם המייל שהוזן, ו-"Back to sign in". **עודכן 09.12.2026.** |
+| 19 | Create account | מייל, סיסמה עם "At least 8 characters.", "Create account", וקישור חזרה ל-Sign in. |
+| 20 | Forgot password | "Reset your password", מייל, "Send reset link", "Back to sign in". |
+| 21 | Set new password | "Set a new password", "New password", "Save password". |
+| 22 | קישור איפוס שפג | "This link has expired or was already used." וכפתור "Send a new link". |
 
 הערה: השדות בתוך כל כיוון של הטיסה (From, To, Date & time, Flight no.) הם הנחה של העיצוב. ה-PRD קובע רק "הלוך ושוב".
 

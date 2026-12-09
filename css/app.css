@@ -28,7 +28,7 @@ input.tw-input { flex: none; height: var(--control-md); }
   background: var(--sand); color: var(--deep-teal);
 }
 
-/* ---------- Sign in (screens 01, 17, 18) ---------- */
+/* ---------- Sign in (screens 01, 17–22) ---------- */
 .signin {
   position: relative; min-height: 100dvh; overflow: hidden;
   display: flex; flex-direction: column; align-items: center;
@@ -55,7 +55,24 @@ input.tw-input { flex: none; height: var(--control-md); }
 .signin__mail-tile { width: 56px; height: 56px; border-radius: var(--radius-xl); background: var(--teal-tint); color: var(--deep-teal); display: flex; align-items: center; justify-content: center; }
 .signin__sent-text { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-2); overflow-wrap: anywhere; }
 .signin__sent-text b { font-weight: 600; color: var(--text); }
-.signin__demo { margin-top: 6px; }
+/* Backend milestone 1: password, sign-up and reset (screens 19–22) */
+.signin__notice[hidden] { display: none; }
+.signin__notice--info, .tw-notice--info.signin__notice { flex-direction: column; gap: 2px; font-size: 14px; }
+.signin__help { margin: 0; font: 400 13px/18px var(--font-body); color: var(--text-2); }
+.tw-field.is-error .signin__help { display: none; }
+.signin__link {
+  min-height: var(--touch-min); padding: 0; margin-block: -12px;
+  border: none; background: transparent; cursor: pointer;
+  font: 600 14px/20px var(--font-body); color: var(--deep-teal); text-decoration: underline; text-underline-offset: 2px;
+}
+.signin__link:focus-visible, .signin__eye:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.signin__forgot { align-self: flex-end; margin-top: -4px; text-decoration: none; }
+.signin__switch { margin: 0; text-align: center; font: 400 14px/20px var(--font-body); color: var(--text-2); }
+.signin__eye {
+  flex: none; width: var(--touch-min); height: var(--touch-min); margin-inline-end: -12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent; color: var(--text-2); cursor: pointer;
+}
 .signin__hint { margin: 0; font: 400 13px/18px var(--font-body); color: var(--text-2); overflow-wrap: anywhere; }
 .signin__hint-btn {
   min-height: var(--touch-min); padding: 0; margin-block: -13px;

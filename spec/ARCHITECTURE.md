@@ -1,6 +1,7 @@
 # TripWise – Architecture
 
-**עדכון 18.11.2026 (שלב הבקאנד):** הוחלט: האתר כולו ב-Vercel (לא GitHub Pages); ספק ה-AI הוא OpenAI (לא Gemini); משתמשים רבים עם הרשמה וכניסה בסיסמה (לא משתמשת אחת עם קישור במייל); תמונות מוויקיפדיה למסלולים אמיתיים. סדר הבנייה והפרטים: `spec/plans_backend/roadmap.md`. הסעיפים הרלוונטיים במסמך הזה יעודכנו במיילסטון שבו הם נבנים, ועד אז ה-roadmap קובע.
+**עדכון 09.12.2026 (שלב הבקאנד):** הוחלט: האתר כולו ב-Vercel (לא GitHub Pages); ספק ה-AI הוא Anthropic, Claude Haiku (לא Gemini); הפונקציה היא `api/generate-trip.js` (לא `api/ask.js`); משתמשים רבים עם הרשמה וכניסה בסיסמה (לא משתמשת אחת עם קישור במייל); מטמון מסלולים (`trips_cache`) ותמונות (`place_images`); התזכורת (n8n) נדחתה לאחרי ה-MVP. סדר הבנייה והפרטים: `spec/plans_backend/roadmap.md`.
+**עודכנו ב-Milestone 1 של הבקאנד:** סעיפים 1, 2 (החלטות 1–3), 5, 8, 9, 11.1, 11.7 והנחה 1. בסעיף 6 עודכנו רק הספק ושם הפונקציה; הפירוט נכתב מחדש ב-Milestone 4. עד אז, בכל סתירה ה-roadmap קובע.
 
 מבוסס על: `PRD.md`, `tech-stack.md` (אושר), `course-stack.md` ו-`product-10-definitions.md`.
 עודכן: 14.10.2026 (שפת הממשק שונתה לאנגלית). עודכן: 25.10.2026 (התאמה לפידבק המרצה: מסך הטיול ומסך הסיכום אוחדו לדף אחד, ונוסף שאין אוטומציות ידניות). עודכן: 04.11.2026 (כניסה עם קישור במייל בלי סיסמה, לפי PRD ו-DESIGN מ-02.11.2026; שדה `arrival_time` בטיסה; סעיף 11: החלטות מבניית הפרונט שהבקאנד צריך לממש)
@@ -12,28 +13,25 @@
 ## 1. סקירה
 
 ```
- דפדפן (GitHub Pages)                       Vercel                    חיצוני
- ┌──────────────────────────┐   POST     ┌──────────────┐  fetch   ┌───────────────┐
- │ HTML / CSS / JavaScript  │ ─────────▶ │ api/ask.js   │ ───────▶ │ Gemini API    │
- │ (supabase-js מ-CDN)      │  + JWT     │ (פונקציה אחת)│          └───────────────┘
- └───────┬──────────────────┘            └──────┬───────┘
-         │ קריאה וכתיבה ישירה (RLS)             │ אימות JWT
-         ▼                                      ▼
- ┌─────────────────────────────────────────────────────┐
- │ Supabase: Auth + טבלת trips + RLS                   │
- └───────────────▲─────────────────────────────────────┘
-                 │ קריאה ועדכון (service_role)
- ┌───────────────┴──────┐        ┌──────────┐
- │ n8n (פעם ביום)       │ ─────▶ │ Gmail    │  מייל תזכורת
- └──────────────────────┘        └──────────┘
+ Vercel: דפים סטטיים                         Vercel: פונקציה             חיצוני
+ ┌──────────────────────────┐   POST     ┌────────────────────┐  fetch  ┌──────────────────┐
+ │ HTML / CSS / JavaScript  │ ─────────▶ │ api/generate-trip  │ ──────▶ │ Anthropic (Haiku)│
+ │ (supabase-js מ-CDN)      │  + JWT     │ (פונקציה אחת)      │ ──────▶ │ Wikipedia, Pexels│
+ └───────┬──────────────────┘            └──────┬─────────────┘         └──────────────────┘
+         │ Auth, וקריאה וכתיבה ישירה ל-trips (RLS)│ אימות JWT; מטמון ותמונות (service_role)
+         ▼                                       ▼
+ ┌──────────────────────────────────────────────────────────────┐
+ │ Supabase: Auth + trips (RLS) + trips_cache, place_images     │
+ └──────────────────────────────────────────────────────────────┘
 ```
+התזכורת (n8n ו-Gmail, סעיף 7.3) נדחתה לאחרי ה-MVP.
 
 **עקרונות**
 1. כל הלוגיקה של המוצר בצד הלקוח ובפונקציה אחת. אין שרת נוסף.
 2. הדפדפן מדבר ישירות עם Supabase, והאבטחה נאכפת ב-RLS ולא בהסתרת דפים.
-3. הדפדפן לא מדבר עם Gemini אף פעם. כל קריאה למודל עוברת דרך הפונקציה.
+3. הדפדפן לא מדבר עם Anthropic או עם Pexels אף פעם. כל קריאה למודל ולתמונות עוברת דרך הפונקציה.
 4. חישוב, סינון ותאריכים נעשים בקוד. המודל מנסח ומציע, והקוד בודק ומאכיף.
-5. הפונקציה לא כותבת למסד הנתונים. היא מקבלת נתונים, מחזירה JSON תקין, ושום דבר לא נשמר בה.
+5. הפונקציה לא כותבת לטבלת `trips`. היא כותבת רק לטבלאות המטמון והתמונות, ולספירת הקריאות היומית, שאין לדפדפן גישה אליהן (עודכן 09.12.2026).
 
 ---
 
@@ -43,9 +41,9 @@
 
 | # | החלטה | למה |
 |---|---|---|
-| 1 | פונקציה אחת, `api/ask.js`, עם שדה `action` שקובע מה לעשות | הסטאק מחייב פונקציה אחת. Vercel ממליצה לא ליצור פונקציה נפרדת לכל נתיב |
-| 2 | הפונקציה מאמתת את ה-JWT של Supabase בכל בקשה, וההרשמה ב-Supabase כבויה | CORS הוא לא הגנה. בלי אימות, כל אחד שמכיר את הכתובת היה יכול לצרוך את מכסת Gemini |
-| 3 | הדפדפן כותב ל-Supabase ישירות. הפונקציה לא כותבת | הפונקציה נשארת ללא מצב (stateless), ואין צורך להחזיק בה מפתח של Supabase עם הרשאות גבוהות |
+| 1 | פונקציה אחת, `api/generate-trip.js` (עד 09.12.2026: `api/ask.js`), עם שדה `action` שקובע מה לעשות | הסטאק מחייב פונקציה אחת. Vercel ממליצה לא ליצור פונקציה נפרדת לכל נתיב |
+| 2 | הפונקציה מאמתת את ה-JWT של Supabase בכל בקשה, ומגבילה כל משתמש ל-`AI_DAILY_LIMIT` קריאות למודל ביום. ההרשמה פתוחה, עם אישור מייל (עודכן 09.12.2026) | CORS הוא לא הגנה. בלי אימות ומגבלה, כל אחד שנרשם או שמכיר את הכתובת היה יכול לצרוך את הקרדיט של Anthropic |
+| 3 | הדפדפן כותב ל-`trips` ישירות. הפונקציה כותבת רק למטמון, לתמונות ולספירה היומית, עם `service_role` (עודכן 09.12.2026) | הטיול של המשתמש מוגן ב-RLS ונכתב רק בשמו. המטמון משותף לכל המשתמשים, ולכן רק השרת קורא וכותב אותו |
 | 4 | שורת הטיול נוצרת כ-`draft` מיד אחרי יצירה מוצלחת של 3 המסלולים, והופכת ל-`saved` בלחיצה על "Save" | רענון או חזרה אחורה לא יבזבזו קריאה נוספת למודל. המכסה בשכבה החינמית מוגבלת |
 | 5 | התאריכים, מספר הימים ומגבלת הנסיעה מחושבים בקוד ונשלחים למודל כנתונים. המודל מחזיר רק `day_number`, והקוד מוסיף את התאריך | "אסור להניח כמות ימים שלא תואמת בדיוק" נאכף בקוד, לא בבקשה יפה |
 | 6 | לסכמת ה-JSON נוספו שדות עזר (סעיף 6.3) | בלי `drive_hours` ו-`min_age` הקוד לא יכול לאכוף את מגבלות Safety & Fit. **זו הרחבה של הסכמה הקבועה, ולכן היא מסומנת לאישור** |
@@ -69,7 +67,7 @@
 ## 3. שלוש שכבות
 
 ### 3.1 צד לקוח (Presentation)
-אתר סטטי ב-GitHub Pages: HTML, CSS ו-JavaScript בלי framework ובלי כלי בנייה. ספריית `supabase-js` v2 נטענת מ-jsDelivr בתגית `<script>` רגילה, ומספקת את המשתנה הגלובלי `supabase`. סקריפטים של האפליקציה נטענים כ-`<script type="module">`.
+אתר סטטי ב-Vercel (עד 09.12.2026: GitHub Pages): HTML, CSS ו-JavaScript בלי framework ובלי כלי בנייה. ספריית `supabase-js` v2 נטענת מ-jsDelivr כמודול ESM בגרסה מדויקת, ב-`import` מתוך `js/supabase.js` (עודכן 09.12.2026, 5.1). סקריפטים של האפליקציה נטענים כ-`<script type="module">`.
 
 | דף | תפקיד | מי רואה |
 |---|---|---|
@@ -241,43 +239,54 @@ grant select, insert, update, delete on public.trips to authenticated;
 ---
 
 ## 5. התחברות והרשאות
+(נכתב מחדש 09.12.2026, Milestone 1 של הבקאנד.)
 
 ### 5.1 התחברות
-- **Supabase Auth, קישור כניסה במייל (Magic Link), בלי סיסמה** (PRD, F14). המשתמשת היחידה נוצרת ידנית בדשבורד (Authentication → Users, עם אימות אימייל אוטומטי).
-- **בהגדרות Auth כבויה האפשרות "Allow new users to sign up".** זו ההגנה האמיתית מפני הרשמה, כי המפתח הציבורי של Supabase גלוי לכולם.
-- אין הרשמה, אין סיסמאות (ולכן גם אין שחזור סיסמה), אין כניסה עם Google ואין כפתור יציאה (ראו הנחות).
-- **שליחת הקישור:** `db.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: '<כתובת GitHub Pages>/index.html' } })`. `shouldCreateUser: false` מונע יצירת משתמש חדש גם אם מוקלד מייל אחר. אחרי השליחה המסך מציג "Check your email" (מסך 18).
-- **חזרה מהקישור:** הקישור במייל פותח את `index.html`, ו-`supabase-js` הופך אותו ל-session בעצמו (`detectSessionInUrl`, ברירת המחדל). הכתובת של GitHub Pages חייבת להופיע ב-Supabase תחת Authentication → URL Configuration (Site URL ו-Redirect URLs), אחרת הקישור לא יעבוד.
-- **שגיאות:** מייל לא תקין נבדק בדפדפן לפני השליחה (מסך 17). כשל בשליחה מציג הודעה כללית, ולא את הודעת השגיאה הגולמית של Supabase.
-- בכל דף של הבעלים, `requireOwner()` בודק `db.auth.getSession()` ומעביר ל-`login.html` אם אין session.
-- **לבדוק בתחילת הבקאנד:** כמה מיילים בשעה שירות המייל המובנה של Supabase שולח בתוכנית החינמית. אם המגבלה נמוכה מדי לבדיקות, אפשר לחבר SMTP משלך (למשל Gmail) בהגדרות Auth.
-- כניסה מכמה מכשירים עם אותו משתמש עובדת מהקופסה.
+- **Supabase Auth עם מייל וסיסמה** (PRD, F14). כל אחד יכול להירשם. כל משתמש רואה רק את הטיולים שלו (RLS, Milestone 2).
+- **הלקוח:** `supabase-js` v2 נטען מ-jsDelivr כמודול ESM, **בגרסה מדויקת** (למשל `@supabase/supabase-js@2.x.y/+esm`), בלי כלי בנייה. הלקוח נוצר פעם אחת ב-`js/supabase.js` מתוך `js/config.js`, ורק `js/data.js` משתמש בו (11.1).
+- **זרימה (flowType):** `implicit`, ברירת המחדל של `supabase-js` בדפדפן. כך קישור אישור או איפוס עובד גם כשפותחים אותו במכשיר או בדפדפן אחר מזה שבו נרשמו. ב-PKCE הקישור עובד רק באותו דפדפן.
+- **הגדרות בדשבורד** (Authentication → Sign In / Providers, ו-URL Configuration):
+  - Email provider פעיל, "Allow new users to sign up" פעיל, "Confirm email" פעיל.
+  - אורך סיסמה מינימלי: 8. הממשק בודק את אותו מספר לפני השליחה.
+  - Site URL: כתובת ה-Production ב-Vercel. Redirect URLs: `https://<project>.vercel.app/**` ו-`http://localhost:3000/**` (לבדיקה עם `vercel dev`).
+- **הרשמה:** `signUp({ email, password, options: { emailRedirectTo: <origin>/index.html } })`. עם אישור מייל פעיל, Supabase לא מחזיר session עד האישור. הרשמה עם מייל שכבר קיים מחזירה תשובה שנראית כמו הצלחה ולא שולחת מייל, ולכן המסך מציג תמיד "Check your email".
+- **אישור מייל:** הקישור פותח את `index.html`, ו-`supabase-js` יוצר את ה-session מהכתובת בעצמו (`detectSessionInUrl`).
+- **כניסה:** `signInWithPassword`. השגיאה `invalid_credentials` מוצגת כ-"Email or password is incorrect.". `email_not_confirmed` מציגה את הבקשה לאשר, ו-"Send the link again" קורא ל-`resend({ type: 'signup', email })`.
+- **שכחתי סיסמה:** `resetPasswordForEmail(email, { redirectTo: <origin>/reset-password.html })`. הדף `reset-password.html` מחכה לאירוע `PASSWORD_RECOVERY` (או ל-session שנוצר מהקישור) ואז מאפשר `updateUser({ password })`. בלי session תקין מוצג "This link has expired or was already used.".
+- **יציאה:** `signOut()` ומעבר ל-`login.html` עם `location.replace`.
+- **הגנת דפים:** בכל דף של בעלים `requireOwner()` בודק `getSession()` ומעביר ל-`login.html` עם `location.replace` אם אין session. בנוסף, באירוע `pageshow` עם `persisted` (דף שחזר מה-bfcache אחרי "חזרה") הבדיקה רצה שוב, וגם ב-`onAuthStateChange` עם `SIGNED_OUT` (יציאה בלשונית אחרת). כך "חזרה" אחרי יציאה לא מציגה מידע. `trip.html` לצופה נשאר פתוח בלי כניסה (5.3).
+- **`<origin>`** הוא `location.origin`, כך שאותו קוד עובד ב-Vercel וב-`vercel dev`.
+- **שגיאות:** הודעות גולמיות של Supabase לא מוצגות. `data.js` ממפה קודי שגיאה (`error.code`, ו-`status` 429 ליותר מדי ניסיונות) להודעות הקבועות מה-PRD, וכל השאר ל-"Something went wrong. Please try again.".
+- **מגבלת מיילים:** בשירות המייל המובנה של Supabase מותרים מעט מיילים בשעה (נבדק בדשבורד, Authentication → Rate Limits, ב-Milestone 1). אם זה נמוך מדי להרשמה ולאיפוס, מחברים SMTP משלנו (Authentication → Emails → SMTP Settings). פרטי ה-SMTP נשמרים רק בדשבורד של Supabase.
+- כניסה מכמה מכשירים עם אותו משתמש עובדת מהקופסה. ה-session נשמר ב-`localStorage` של הדפדפן ומתחדש לבד.
 
 ### 5.2 תפקידים
 
 | תפקיד | איך מזוהה | מה מותר |
 |---|---|---|
-| **בעלים (המתכננת)** | session של Supabase | הכול בטיולים שלה: יצירה, עריכה, שמירה, שיתוף, קריאה ל-`api/ask.js` |
-| **צופה** | בלי session, עם קישור | קריאת טיול שסומן `is_shared = true`, בלי עריכה |
+| **בעלים (מתכננת)** | session של Supabase | הכול בטיולים שלה בלבד: יצירה, עריכה, שמירה, שיתוף, קריאה ל-`api/generate-trip.js` עד המגבלה היומית |
+| **צופה** | בלי session (או מחובר כמשתמש אחר), עם קישור | קריאת טיול שסומן `is_shared = true`, לפי מזהה בלבד, בלי עריכה |
 
 ### 5.3 הרשאות
-ההרשאות נאכפות ב-RLS (סעיף 4.1), לא בקוד הלקוח.
+ההרשאות נאכפות ב-RLS (נבנה ונבדק ב-Milestone 2), לא בקוד הלקוח.
 - צופה שפותח קישור לטיול שלא משותף מקבל אפס שורות. `trip.html` מציג "This trip is not available."
 - מזהה הטיול הוא `uuid`, ולכן אי אפשר לנחש אותו.
-- **שורה משותפת נחשפת במלואה.** צופה מקבל גם `flights`, `hotels`, `notes` ו-`routes`. ליד מתג השיתוף תופיע אזהרה: "Anyone with the link will see all trip details, including flights, hotels and notes."
+- **שורה משותפת נחשפת במלואה.** צופה מקבל גם `flights`, `hotels`, `notes` ו-`routes`. ליד מתג השיתוף מופיעה אזהרה: "Anyone with the link will see all trip details, including flights, hotels and notes."
 - ביטול שיתוף (`is_shared = false`) חוסם את הקישור מיד.
+- `trips_cache`, `place_images` וספירת הקריאות: RLS בלי שום מדיניות ובלי GRANT ל-`anon` ול-`authenticated`. רק הפונקציה ניגשת אליהן.
 
 ---
 
 ## 6. שכבת ה-AI
+> **עדכון 09.12.2026:** הספק הוא **Anthropic, Claude Haiku** (`claude-haiku-5-5`, מהמשתנה `ANTHROPIC_MODEL`), והפונקציה היא `api/generate-trip.js`. לפני המודל נבדק המטמון `trips_cache`, ואחרי המודל נשלפות תמונות (`place_images` ← Wikipedia ← Pexels ← ברירת מחדל). הסעיף נכתב מחדש ב-Milestone 4, אחרי בדיקת התיעוד העדכני של Anthropic. עד אז: כל אזכור של Gemini למטה מתייחס ל-Anthropic, וכל אזכור של `api/ask.js` ל-`api/generate-trip.js`.
 
 ### 6.1 נתיב הקריאה
 ```
-דפדפן ──(JWT)──▶ api/ask.js ──(מפתח Gemini)──▶ Gemini
+דפדפן ──(JWT)──▶ api/generate-trip.js ──(מפתח Anthropic)──▶ Claude Haiku
                        │
                        └─ אימות JWT ──▶ Supabase Auth
 ```
-הדפדפן פונה רק לפונקציה. מפתח Gemini נמצא רק במשתני הסביבה של הפונקציה.
+הדפדפן פונה רק לפונקציה. מפתח Anthropic נמצא רק במשתני הסביבה של הפונקציה.
 
 ### 6.2 מה נשלח ומה חוזר
 
@@ -395,7 +404,7 @@ grant select, insert, update, delete on public.trips to authenticated;
 **אין אוטומציות ידניות ב-MVP.** רענון המלצות מכוסה בעריכת יום (F9), וייצוא או שיתוף מכוסים בקישור הצפייה (F11). האוטומציה היחידה היא התזכורת המתוזמנת (סעיף 7.3).
 
 ### 7.1 CORS
-הפונקציה עונה עם `Access-Control-Allow-Origin: <ALLOWED_ORIGIN>` (בדיוק כתובת האתר ב-GitHub Pages, למשל `https://<user>.github.io`, בלי נתיב), `Vary: Origin`, `Access-Control-Allow-Headers: Authorization, Content-Type`, ו-`Access-Control-Allow-Methods: POST, OPTIONS`. הכותרת `Authorization` גורמת לדפדפן לשלוח בקשת `OPTIONS` מקדימה, ולכן היא חייבת לקבל תשובה.
+הפונקציה עונה עם `Access-Control-Allow-Origin: <ALLOWED_ORIGIN>` (בדיוק כתובת האתר ב-Vercel, למשל `https://<project>.vercel.app`, בלי נתיב. אם הדפים והפונקציה באותו דומיין, הדפדפן לא שולח בקשת CORS, והבדיקה נשארת כהגנה), `Vary: Origin`, `Access-Control-Allow-Headers: Authorization, Content-Type`, ו-`Access-Control-Allow-Methods: POST, OPTIONS`. הכותרת `Authorization` גורמת לדפדפן לשלוח בקשת `OPTIONS` מקדימה, ולכן היא חייבת לקבל תשובה.
 
 ### 7.2 צורת הפונקציה
 בפרויקט בלי framework, Vercel יוצרת פונקציה מכל קובץ בתיקיית `api/` שבשורש. לכן `api/ask.js` הוא הקובץ היחיד שם, ושאר הקוד יושב ב-`lib/`:
@@ -427,29 +436,33 @@ Schedule Trigger ─▶ Supabase: Get all rows ─▶ Code ─▶ IF (יש מה 
 ---
 
 ## 8. מפתחות וסודות
+(נכתב מחדש 09.12.2026.) המשתמשת יוצרת כל מפתח ושומרת אותו בעצמה. Claude לא מבקש, לא כותב ולא קורא מפתח.
 
-| סוד | איפה יושב | מגיע לדפדפן? |
+| משתנה | איפה יושב | מגיע לדפדפן? |
 |---|---|---|
-| `GEMINI_API_KEY` | משתנה סביבה סודי ב-Vercel | **אסור, בשום מצב** |
-| `GEMINI_MODEL` | משתנה סביבה ב-Vercel (לא סוד) | לא |
-| `ALLOWED_ORIGIN` | משתנה סביבה ב-Vercel | לא |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | משתני סביבה ב-Vercel, ובנוסף ב-`js/config.js` | **כן. מותר.** זה המפתח הציבורי, והוא מוגן ב-RLS |
-| מפתח `service_role` של Supabase | **Credentials של n8n בלבד** | **אסור. עוקף את RLS** |
-| OAuth של Gmail | Credentials של n8n בלבד | אסור |
-| קישור הכניסה החד־פעמי | נשלח רק למייל של הבעלים, ופג אחרי שימוש אחד | לא נשמר בקוד או בריפו. אין סיסמה במוצר |
+| `ANTHROPIC_API_KEY` | Environment Variables ב-Vercel, ו-`.env.local` לבדיקה במחשב | **אסור, בשום מצב** |
+| `ANTHROPIC_MODEL` | Vercel (לא סוד). ערך: `claude-haiku-5-5` | לא |
+| `PEXELS_API_KEY` | Vercel, ו-`.env.local` | **אסור** |
+| `SUPABASE_URL` | Vercel, ובנוסף ב-`js/config.js` | **כן. מותר** |
+| המפתח הציבורי של Supabase (anon / publishable) | `js/config.js` | **כן. מותר.** מוגן ב-RLS |
+| `SUPABASE_SERVICE_ROLE_KEY` | **רק** Environment Variables ב-Vercel. לא ב-`.env.local`, לא בקובץ ולא בצ'אט | **אסור. עוקף את RLS** |
+| `AI_DAILY_LIMIT` | Vercel (לא סוד). ערך: `50` | לא |
+| סיסמאות המשתמשים | Supabase Auth בלבד (מוצפנות) | לא נשמרות באפליקציה |
+| פרטי SMTP (אם יידרש) | הגדרות Auth בדשבורד של Supabase בלבד | לא |
 
-**מה אסור שיגיע לדפדפן:** מפתח Gemini; מפתח `service_role`; פרטי Gmail; הודעת שגיאה גולמית של Gemini או של Supabase.
+**מה אסור שיגיע לדפדפן:** מפתחות Anthropic ו-Pexels; מפתח `service_role`; הודעת שגיאה גולמית של Anthropic, Pexels או Supabase.
 
 **כללים**
-- הריפו ציבורי. אין סוד בקוד, ב-`config.js`, בקובץ הגדרות או ב-`n8n/`.
+- הריפו ציבורי. אין סוד בקוד, ב-`config.js` או בקובץ הגדרות. `.env.example` מכיל רק שמות משתנים.
+- `.gitignore` מתעלם מ-`.env`, `.env.*` (חוץ מ-`.env.example`) ו-`.vercel/`.
 - אחרי כל שינוי במשתנה סביבה ב-Vercel צריך Redeploy.
-- ה-`service_role` לא נמצא ב-Vercel כלל, כי הפונקציה לא כותבת ל-DB.
+- מפתח שדלף (בצ'אט, ב-commit): מבטלים אצל הספק, יוצרים חדש ומעדכנים ב-Vercel.
 
 ---
 
 ## 9. מבנה התיקיות
 
-ריפו אחד, ענף `main`, GitHub Pages מגיש את תיקיית השורש.
+ריפו אחד, ענף `main`. Vercel מגיש את תיקיית השורש כאתר סטטי, ואת `api/` כפונקציות (עודכן 09.12.2026). המבנה למטה הוא התכנון המקורי; בפועל הפרונט נבנה עם `js/data.js` כשכבת נתונים אחת (11.1), ונוספו `reset-password.html` (סיסמה חדשה) ו-`js/supabase.js` (יצירת הלקוח).
 
 ```
 /
@@ -462,7 +475,7 @@ Schedule Trigger ─▶ Supabase: Get all rows ─▶ Code ─▶ IF (יש מה 
 ├── css/
 │   └── style.css               LTR באנגלית, מובייל-קודם, ונגישות
 ├── js/
-│   ├── config.js               SUPABASE_URL, SUPABASE_ANON_KEY, API_URL (ציבוריים)
+│   ├── config.js               SUPABASE_URL והמפתח הציבורי בלבד
 │   ├── supabase.js             יוצר את הלקוח: window.supabase.createClient(...)
 │   ├── auth.js                 signIn, requireOwner
 │   ├── api.js                  askAI(action, payload): שולח JWT, timeout, מיפוי שגיאות
@@ -526,7 +539,8 @@ Schedule Trigger ─▶ Supabase: Get all rows ─▶ Code ─▶ IF (יש מה 
 | `commitChange`, `discardChange` | `update` על `trips` |
 | `saveFlights`, `removeFlights`, `saveHotel`, `removeHotel`, `saveNotes` | `update` של העמודה המתאימה בלבד |
 | `setShared(id, on)` | `update` של `is_shared` בלבד |
-| `sendSignInLink`, `completeSignIn`, `getSession`, `requireOwner` | Supabase Auth (5.1). `completeSignIn` מיותרת, כי `supabase-js` יוצר את ה-session מהקישור |
+| `sendSignInLink`, `completeSignIn` | **נמחקות** (09.12.2026). במקומן: `signIn`, `signUp`, `resendConfirmation`, `sendPasswordReset`, `onPasswordRecovery`, `updatePassword` (Supabase Auth, 5.1) |
+| `getSession`, `requireOwner`, `signOut` | Supabase Auth (5.1), כולל בדיקה חוזרת אחרי "חזרה" בדפדפן |
 | `searchDestinations` | היום רשימה מקומית. בבקאנד אפשר להשאיר כך |
 | `resetDemo` | נמחקת |
 
@@ -560,13 +574,13 @@ Schedule Trigger ─▶ Supabase: Get all rows ─▶ Code ─▶ IF (יש מה 
 - הבדיקות נמצאות היום ב-`flightErrors` וב-`hotelErrors` ב-`data.js`, ומשמשות גם את המסך וגם את שכבת הנתונים.
 
 ### 11.7 כניסה מדומה ומצבי הדגמה
-- היום הכניסה מדומה: "Send sign-in link" מציג "Check your email", וכפתור במסך מדמה את הלחיצה על הקישור. בבקאנד הכפתור הזה יוסר.
+- עד Milestone 1 של הבקאנד הכניסה הייתה מדומה, עם כפתור שדימה את הלחיצה על הקישור במייל. מ-Milestone 1 הכניסה אמיתית (5.1) והכפתור הוסר. נתוני הטיולים נשארים בדמה (`localStorage`) עד Milestone 3, ולכן בשלב הזה כל המשתמשים באותו דפדפן רואים את אותם טיולי דמה.
 - `?demo=error` ב-`create.html` וב-`plan.html` מדמה כשל של המודל בניסיון הראשון. בבקאנד אפשר להסיר את הפרמטר, או להשאיר אותו לבדיקות.
 
 ---
 
 ## הנחות
-1. **הנחה:** אין כפתור יציאה (logout) ב-MVP, כי הוא לא מופיע ב-PRD.
+1. ~~**הנחה:** אין כפתור יציאה.~~ בוטל: יש כפתור Sign out ב-My Trips (נוסף בפרונט, ובבקאנד הוא חלק מ-F14).
 2. **הנחה:** שדות הטיסות והמלונות הם אלה שבסעיף 4.3. ה-PRD לא מפרט אותם.
 3. **הנחה:** טיול מינימלי הוא 2 ימים. אין מקסימום. סף ההודעה על יצירה ארוכה הוא 10 ימים, וכדאי לכוונן אותו לפי מדידה ב-`ai-tests.md`. יעד ה-30 שניות שב-PRD מתאים לטיולים עד סף זה. טיול ארוך מאוד (מעל כשלושה שבועות) עלול להיכשל בגלל גודל הפלט, ואז תוצג הודעת השגיאה הרגילה עם ניסיון חוזר.
 4. **הנחה:** `risk_label` מכיל חמישה ערכים, וההצגה באנגלית שלהם נקבעת בצד הלקוח (Extreme sport, Deep water, Rough terrain, Other risk). המילים הן הצעה.

@@ -1,6 +1,7 @@
 // The only data layer of the app. Screens call these functions and never touch storage directly.
-// Today: demo data in localStorage (a temporary exception, see spec/plans/roadmap.md).
-// Later: the same functions call Supabase and api/ask.js, without changing the screens.
+// Sign-in: Supabase Auth (backend milestone 1, spec/ARCHITECTURE.md 5.1).
+// Trips: still demo data in localStorage until backend milestone 3, then Supabase; routes: api/generate-trip.js
+// in milestone 4. The screens do not change.
 //
 // A trip has the shape of a row in the `trips` table (spec/ARCHITECTURE.md 4.1).
 // Demo-only additions, to be settled with the backend: day.city, activity.start_time,
@@ -9,11 +10,11 @@
 // `pending` (one replacement shown to the owner but not saved yet: { kind: 'activity' | 'day', day, slot, activities }).
 
 import { todayISO, addDays, daysBetween, dayCount, tripTiming } from './dates.js';
+import { db, arrivalHash } from './supabase.js';
 
 const STORE_KEY = 'tripwise.demo.v1';
 // Bump when the demo data itself changes (new photos, new trips): saved demo data from older versions is rebuilt.
 const SEED_VERSION = 6;
-const SESSION_KEY = 'tripwise.session.v1';
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 
 // ---------- Images ----------
@@ -834,33 +835,124 @@ export async function resetDemo() {
   load();
 }
 
-// ---------- Sign-in (simulated email link) ----------
+// ---------- Sign-in (Supabase Auth, spec/ARCHITECTURE.md 5.1) ----------
+// Every function returns { ok: true } or { ok: false, reason, message }. `message` is one of the fixed texts of
+// spec/PRD.md (F14): the raw Supabase error never reaches the screen.
 
-// Real app: Supabase sends a one-time sign-in link. Demo: nothing is sent.
-export async function sendSignInLink(email) {
-  return { ok: true, email };
+export const MIN_PASSWORD = 8;
+
+const AUTH_TEXT = {
+  incorrect: 'Email or password is incorrect.',
+  unconfirmed: 'Please confirm your email first. Check your inbox for the link.',
+  short: 'Use at least 8 characters.',
+  samePassword: 'Choose a password that is different from your current one.',
+  tooMany: 'Too many attempts. Please wait a few minutes and try again.',
+  generic: 'Something went wrong. Please try again.',
+};
+
+function authFailure(error) {
+  const code = error?.code || '';
+  if (error?.status === 429 || code.startsWith('over_')) return { ok: false, reason: 'too_many', message: AUTH_TEXT.tooMany };
+  if (code === 'invalid_credentials') return { ok: false, reason: 'incorrect', message: AUTH_TEXT.incorrect };
+  if (code === 'email_not_confirmed') return { ok: false, reason: 'unconfirmed', message: AUTH_TEXT.unconfirmed };
+  if (code === 'weak_password') return { ok: false, reason: 'short', message: AUTH_TEXT.short };
+  if (code === 'same_password') return { ok: false, reason: 'same_password', message: AUTH_TEXT.samePassword };
+  return { ok: false, reason: 'generic', message: AUTH_TEXT.generic };
 }
 
-// Real app: happens when the owner opens the link from the email. Demo: the prototype button.
-export async function completeSignIn(email) {
-  writeJSON(SESSION_KEY, { email, signed_in_at: new Date().toISOString() });
+// Runs a Supabase Auth call; a network failure (it throws) is shown like any other failure.
+async function authCall(run) {
+  try {
+    const { error } = await run();
+    return error ? authFailure(error) : { ok: true };
+  } catch {
+    return { ok: false, reason: 'generic', message: AUTH_TEXT.generic };
+  }
 }
 
+// Where the links in the emails lead back to: this site, on Vercel or under `vercel dev`.
+const pageURL = (page) => `${location.origin}/${page}`;
+
+// True when this page was opened from an email link that has expired or was already used.
+export function arrivedWithExpiredLink() {
+  return /error_code=|error=/.test(arrivalHash);
+}
+
+export async function signIn(email, password) {
+  return authCall(() => db.auth.signInWithPassword({ email, password }));
+}
+
+// With "Confirm email" on, Supabase sends the confirmation link and returns no session. For an email that already
+// has an account it answers the same way and sends nothing, so the screen never reveals who is registered.
+export async function signUp(email, password) {
+  return authCall(() => db.auth.signUp({ email, password, options: { emailRedirectTo: pageURL('index.html') } }));
+}
+
+export async function resendConfirmation(email) {
+  return authCall(() => db.auth.resend({ type: 'signup', email, options: { emailRedirectTo: pageURL('index.html') } }));
+}
+
+// Same answer for every valid email, registered or not.
+export async function sendPasswordReset(email) {
+  return authCall(() => db.auth.resetPasswordForEmail(email, { redirectTo: pageURL('reset-password.html') }));
+}
+
+// reset-password.html: true when the reset link opened a session that may set a new password.
+export async function canSetNewPassword() {
+  if (arrivedWithExpiredLink()) return false;
+  return Boolean(await getSession());
+}
+
+export async function updatePassword(password) {
+  return authCall(() => db.auth.updateUser({ password }));
+}
+
+// The session from the browser (supabase-js keeps and refreshes it). Waits until a link in the address,
+// if any, has been turned into a session. Access to data is enforced by RLS, not by this check.
 export async function getSession() {
-  return readJSON(SESSION_KEY);
+  try {
+    const { data } = await db.auth.getSession();
+    return data.session;
+  } catch {
+    return null;
+  }
 }
 
+// This device only. The session is removed locally even when the network call fails.
 export async function signOut() {
   try {
-    localStorage.removeItem(SESSION_KEY);
+    await db.auth.signOut({ scope: 'local' });
   } catch {
     // ignore
   }
 }
 
-// Sends a visitor without a session to the sign-in page.
+function toSignIn() {
+  location.replace(arrivedWithExpiredLink() ? 'login.html?link=expired' : 'login.html');
+}
+
+let guarded = false;
+
+// Sends a visitor without a session to the sign-in page. After Sign out, "Back" can restore an owner page from
+// the browser's cache without running this again, so the page is hidden and checked again when it comes back,
+// and a sign-out in another tab leaves this one too.
 export async function requireOwner() {
   const session = await getSession();
-  if (!session) location.replace('login.html');
+  if (!session) {
+    toSignIn();
+    return null;
+  }
+  if (!guarded) {
+    guarded = true;
+    window.addEventListener('pageshow', async (e) => {
+      if (!e.persisted) return;
+      document.documentElement.style.visibility = 'hidden';
+      if (await getSession()) document.documentElement.style.visibility = '';
+      else toSignIn();
+    });
+    db.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') toSignIn();
+    });
+  }
   return session;
 }
