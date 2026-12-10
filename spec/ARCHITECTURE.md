@@ -114,77 +114,42 @@ Supabase: טבלה אחת, `trips`, הרשאות RLS, ו-Auth. פירוט בסע
 טבלה אחת, כמו שמותר בסטאק (עד שלוש). שמות באנגלית באותיות קטנות עם קו תחתון, והתוכן באנגלית. כל טיול הוא שורה אחת. רשימות ששייכות לטיול נשמרות כעמודות JSON באותה שורה.
 
 ### 4.1 `supabase/schema.sql`
+(נכתב מחדש 10.12.2026, Milestone 2 של הבקאנד. הקובץ עצמו הוא המקור, וכאן הסיכום.)
 
-```sql
-create table public.trips (
-  id               uuid primary key default gen_random_uuid(),
-  owner_id         uuid not null default auth.uid()
-                     references auth.users(id) on delete cascade,
-  status           text not null default 'draft'
-                     check (status in ('draft', 'saved')),
+**`trips`**: שורה לכל טיול, של משתמש אחד.
+| עמודות | הערה |
+|---|---|
+| `id` (`uuid`), `user_id` (ברירת מחדל `auth.uid()`), `status` (`draft`/`saved`), `created_at` | `user_id` במקום `owner_id` |
+| `destinations`, `start_date`, `end_date`, `flex_days`, `has_children`, `children_ages`, `budget_tier`, `trip_type` | הטופס |
+| `routes` (מערך של 3), `selected_route` (0–2), `plan` | פלט ה-AI והמסלול שנבחר (4.3, 11.2) |
+| `pending`, `avoid` (`jsonb`) | העריכה (11.3, 11.4). נשמרים בטבלה, והצופה לא מקבל אותם (5.3) |
+| `flights`, `hotels`, `notes` | בדיקות 11.6 כאילוצי `check` |
+| `is_shared`, `reminder_sent_at` | `reminder_sent_at` שמור לתזכורת אחרי ה-MVP |
 
-  -- הקלט מטופס יצירת הטיול
-  destinations     jsonb not null,                -- ["Athens", "Crete"]
-  start_date       date  not null,
-  end_date         date  not null,
-  flex_days        int   not null default 0 check (flex_days between 0 and 14),
-  has_children     boolean not null,
-  children_ages    jsonb not null default '[]',   -- [3, 7]
-  budget_tier      text  not null check (budget_tier in ('budget', 'mid', 'luxury')),
-  trip_type        text  not null check (trip_type in ('backpacking', 'nature', 'mixed')),
+**אילוצים:** `end_date > start_date`. `has_children` תואם ל-`children_ages` (גילים 0–17). טיול משותף חייב להיות `saved`. `plan` רק עם `selected_route`. בדיקות הטיסות, המלונות והיעדים הן פונקציות בסכמה `private` (לא חשופה ב-API):
+- **טיסה:** כל כיוון רשות. כיוון שמולא חייב תאריך תקין. שעות `HH:MM`, קוד שדה תעופה 1–4 אותיות גדולות, מספר טיסה עד 10 תווים. החזור לא לפני ההלוך.
+- **מלון:** שם 1–80 תווים, עיר 1–80 (או בלי עיר במלון ישן), תאריכים תקינים, צ'ק-אאוט אחרי צ'ק-אין.
+- **הערות:** עד 2,000 תווים. טקסט ריק אסור, ונשמר כ-`null`.
 
-  -- הפלט של ה-AI והעריכה
-  routes           jsonb,                         -- שלוש ההצעות (מערך של 3 מסלולים)
-  selected_route   int check (selected_route between 0 and 2),
-  plan             jsonb,                         -- המסלול שנבחר, כולל עריכות
-
-  -- פרטים שמוזנים ידנית (Should)
-  flights          jsonb,                         -- ראו 4.3
-  hotels           jsonb,                         -- ראו 4.3
-  notes            text,
-
-  -- שיתוף ותזכורת
-  is_shared        boolean not null default false,
-  reminder_sent_at timestamptz,
-  created_at       timestamptz not null default now(),
-
-  check (end_date > start_date),
-  check (not is_shared or status = 'saved')
-);
-
-alter table public.trips enable row level security;
-
--- הבעלים: הכול, ורק בשורות שלו
-create policy "owner full access" on public.trips
-  for all to authenticated
-  using (owner_id = auth.uid())
-  with check (owner_id = auth.uid());
-
--- כל אחד, גם בלי כניסה: קריאה בלבד של טיולים שסומנו "משותף"
-create policy "public read shared" on public.trips
-  for select to anon, authenticated
-  using (is_shared = true);
-
--- ללא GRANT, ה-API של Supabase לא יראה את הטבלה
-grant select on public.trips to anon;
-grant select, insert, update, delete on public.trips to authenticated;
-```
+**טבלאות השרת** (רק `service_role`):
+- `trips_cache`: `destinations` (`text[]`), `days`, `month`, `budget_tier`, `trip_type`, `youngest_age` (`null` = בלי ילדים), `result` (3 מסלולים), `created_at`. מפתח ייחודי על שדות ההתאמה עם `nulls not distinct`.
+- `place_images`: `place_key` (מפתח), `image_url`, `source` (`wikipedia`/`pexels`/`default`), `credit`, `created_at`.
+- `ai_usage`: `user_id`, `day` (UTC), `count`. הפונקציה `use_ai_call(user, limit)` מעלה את המונה ובודקת את המגבלה בפעולה אחת, ומחזירה `false` כשהמגבלה הושגה.
 
 **הערות**
-- מספר הימים בטיול הוא `end_date - start_date + 1`, כולל שני הקצוות. כך "מספר הימים תואם בדיוק לתאריכים" מוגדר חד-משמעית.
-- `flex_days` נשמר ונשלח למודל כהקשר בלבד. הוא לא משנה את מספר הימים.
-- טיוטות (`draft`) לא מוצגות ברשימה. ניקוי טיוטות ישנות נעשה ידנית בדשבורד.
-- `routes` נשמר גם אחרי הבחירה, ואין בו שימוש נוסף במסכים אחרי `compare.html`.
+- מספר הימים בטיול הוא `end_date - start_date + 1`, כולל שני הקצוות.
+- `flex_days` נשלח למודל כהקשר בלבד. הוא לא משנה את מספר הימים.
+- טיוטות (`draft`) לא מוצגות ברשימה.
 
 ### 4.2 `supabase/seed.sql`
-נתוני דוגמה לפי הסטאק, לפחות 5 שורות, כדי שכל מסך יוצג מלא:
+נוצר מ-`buildSeed()` ב-`js/data.js` (אותם 6 טיולים כמו בפרונט), עם תאריכים קבועים ליום היצירה (10.12.2026):
 - 2 טיולים שמורים שהסתיימו
-- 1 טיול שמור שמתרחש עכשיו
+- 1 טיול שמור שמתרחש בזמן היצירה
 - 1 טיול שמור עתידי, משותף, עם טיסות, מלונות והערות
 - 1 טיול שמור עתידי בלי טיסות
-- 1 טיוטה עם `routes` מלא של 3 מסלולים (לבניית `compare.html` לפני חיבור המודל)
+- 1 טיוטה עם `routes` מלא של 3 מסלולים
 
-`owner_id` בשורות הדוגמה נלקח מ-`(select id from auth.users limit 1)`, כי קיים משתמש אחד בלבד.
+`user_id` הוא החשבון הראשון ב-`auth.users`, החשבון של בעלת הפרויקט. מזהי הטיולים קבועים, והרצה חוזרת מחליפה רק אותם. מריצים ב-SQL Editor של Supabase.
 
 ### 4.3 צורות ה-JSON
 
@@ -268,12 +233,13 @@ grant select, insert, update, delete on public.trips to authenticated;
 | **צופה** | בלי session (או מחובר כמשתמש אחר), עם קישור | קריאת טיול שסומן `is_shared = true`, לפי מזהה בלבד, בלי עריכה |
 
 ### 5.3 הרשאות
-ההרשאות נאכפות ב-RLS (נבנה ונבדק ב-Milestone 2), לא בקוד הלקוח.
-- צופה שפותח קישור לטיול שלא משותף מקבל אפס שורות. `trip.html` מציג "This trip is not available."
-- מזהה הטיול הוא `uuid`, ולכן אי אפשר לנחש אותו.
-- **שורה משותפת נחשפת במלואה.** צופה מקבל גם `flights`, `hotels`, `notes` ו-`routes`. ליד מתג השיתוף מופיעה אזהרה: "Anyone with the link will see all trip details, including flights, hotels and notes."
+ההרשאות נאכפות ב-RLS ובהרשאות הטבלה (נבנה ונבדק ב-Milestone 2), לא בקוד הלקוח.
+- **`trips`:** מדיניות לבעלים בלבד (`user_id = auth.uid()`) לקריאה, יצירה, עדכון ומחיקה. ל-`anon` אין שום הרשאה על הטבלה.
+- **צפייה בטיול משותף:** דרך הפונקציה `get_shared_trip(trip_id)` (`security definer`), שפתוחה ל-`anon` ול-`authenticated`. היא מחזירה טיול אחד רק אם הוא `is_shared` ו-`saved`, אחרת `null`. כך אי אפשר לשלוף רשימה של כל הטיולים המשותפים, כמו שהיה אפשר עם מדיניות קריאה ציבורית (התכנון המקורי, שהוחלף ב-10.12.2026).
+- **מה הצופה מקבל:** הכול חוץ מ-`user_id`, `pending`, `avoid`, `routes` ו-`reminder_sent_at`. כלומר גם `flights`, `hotels` ו-`notes`. ליד מתג השיתוף מופיעה אזהרה: "Anyone with the link will see all trip details, including flights, hotels and notes."
+- צופה שפותח קישור לטיול לא משותף מקבל `null`, ו-`trip.html` מציג "This trip is not available." מזהה הטיול הוא `uuid`, ולכן אי אפשר לנחש אותו.
 - ביטול שיתוף (`is_shared = false`) חוסם את הקישור מיד.
-- `trips_cache`, `place_images` וספירת הקריאות: RLS בלי שום מדיניות ובלי GRANT ל-`anon` ול-`authenticated`. רק הפונקציה ניגשת אליהן.
+- **`trips_cache`, `place_images`, `ai_usage` ו-`use_ai_call`:** RLS בלי שום מדיניות, ובלי GRANT ל-`anon` ול-`authenticated`. רק הפונקציה בשרת ניגשת אליהן, עם `service_role`.
 
 ---
 
@@ -531,7 +497,7 @@ Schedule Trigger ─▶ Supabase: Get all rows ─▶ Code ─▶ IF (יש מה 
 | פונקציה ב-`data.js` | בבקאנד |
 |---|---|
 | `getTrips`, `getTrip`, `saveTrip` | `select` / `upsert` על `trips` |
-| `getTripForViewing(id)` → `{ trip, mode }` | `select` על `trips`. RLS מחזירה לצופה רק טיול משותף |
+| `getTripForViewing(id)` → `{ trip, mode }` | לבעלים: `select` על `trips`. לצופה: `rpc('get_shared_trip')` (5.3) |
 | `generateRoutes(input)` | `api/ask.js`, `action: generate`, ואחריו `insert` של טיוטה |
 | `selectRoute`, `saveAsTrip` | `update` על `trips` (`selected_route`, `plan`, `status`) |
 | `getAlternatives(id, day)` | `api/ask.js`, `action: replace_activity` |
@@ -549,7 +515,7 @@ Schedule Trigger ─▶ Supabase: Get all rows ─▶ Code ─▶ IF (יש מה 
 ### 11.2 שדות שנוספו בפרונט (לקבוע בסכמה)
 - **במסלול:** `days[].city` (כותרת היום, "Day 1 – Tokyo"), `activities[].start_time` ו-`end_time` (`HH:MM`), `activities[].image`, ו-`cities`, `highlights` ו-`image` ברמת המסלול (מסך ההשוואה). צריך להוסיף אותם ל-JSON Schema שנשלח ל-Gemini (6.3), או לחשב אותם בקוד. התמונות היום הן קבצים מקומיים מ-Wikimedia Commons (`img/CREDITS.md`). למסלולים אמיתיים צריך להחליט מאיפה מגיעה תמונה, ומה מוצג כשאין (היום: אריח חול עם אייקון).
 - **בטיסה:** `arrival_time` (4.3).
-- **לעריכה:** `pending` (11.3) ו-`avoid` (11.4). אפשר לשמור אותם כעמודות `jsonb` ב-`trips`, או רק בדפדפן. **החלטה פתוחה.** אם הם בטבלה, חשוב לדעת ש-RLS חושפת לצופה את השורה כולה (5.3), ולכן גם אותם. היום `getTripForViewing` מסיר אותם לפני ההצגה, ובפועל זה רק מידע על עריכה שלא נשמרה.
+- **לעריכה:** `pending` (11.3) ו-`avoid` (11.4). **הוחלט (10.12.2026):** עמודות `jsonb` ב-`trips`, והצופה לא מקבל אותן (5.3). `get_shared_trip` מסיר אותם, כמו ש-`getTripForViewing` עושה היום בפרונט.
 
 ### 11.3 שינוי אחד בכל פעם, ושמירה מפורשת
 - החלפת פעילות או יום מוצגת מיד, מסומנת "Not saved", ונכנסת ל-`plan` רק ב-"Save changes to trip" (או "Keep change" בטיוטה). "Discard change" מבטל אותה.
