@@ -2,7 +2,7 @@
 
 import { requireOwner, getTrip, selectRoute } from '../data.js';
 import { icon } from '../icons.js';
-import { fitToWindow } from '../ui.js';
+import { fitToWindow, showToast, showLoadError } from '../ui.js';
 
 const BUDGET_LABELS = { budget: 'Budget', mid: 'Mid-range', luxury: 'Luxury' };
 
@@ -57,7 +57,13 @@ function routeCard(trip, route, i) {
   view.setAttribute('aria-describedby', nameId);
   view.addEventListener('click', async () => {
     view.disabled = true;
-    await selectRoute(trip.id, i);
+    try {
+      await selectRoute(trip.id, i);
+    } catch (err) {
+      view.disabled = false;
+      showToast(err.message);
+      return;
+    }
     location.href = `plan.html?id=${encodeURIComponent(trip.id)}`;
   });
   const bottom = el('div', 'tw-route__bottom');
@@ -70,8 +76,11 @@ function routeCard(trip, route, i) {
 const session = await requireOwner();
 if (session) {
   const id = new URLSearchParams(location.search).get('id');
-  const trip = id && (await getTrip(id));
-  if (!trip || trip.status !== 'draft' || !Array.isArray(trip.routes) || trip.routes.length === 0) {
+  // false: the trip could not be loaded.
+  const trip = id ? await getTrip(id).catch(() => false) : null;
+  if (trip === false) {
+    showLoadError();
+  } else if (!trip || trip.status !== 'draft' || !Array.isArray(trip.routes) || trip.routes.length === 0) {
     document.getElementById('unavailable-icon').appendChild(icon('link-off'));
     document.getElementById('unavailable').hidden = false;
   } else {

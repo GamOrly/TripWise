@@ -48,6 +48,32 @@ export function showToast(text, { action, duration = 4000 } = {}) {
   return toast;
 }
 
+// ---------- A screen that could not load ----------
+// The data did not arrive (no connection, or the server is down): a message and a way to try again.
+
+export function showLoadError() {
+  const node = (tag, className, text) => {
+    const n = document.createElement(tag);
+    n.className = className;
+    if (text) n.textContent = text;
+    return n;
+  };
+  const tile = node('div', 'unavailable__tile');
+  tile.appendChild(icon('alert'));
+  const disc = node('div', 'unavailable__disc');
+  disc.appendChild(tile);
+  const title = node('h1', 'unavailable__title', 'Something went wrong. Please try again.');
+  title.setAttribute('role', 'alert');
+  const again = node('button', 'tw-btn tw-btn--primary tw-btn--md', 'Try again');
+  again.type = 'button';
+  again.addEventListener('click', () => location.reload());
+  const main = node('main', 'unavailable__main');
+  main.append(disc, title, again);
+  const screen = node('div', 'unavailable');
+  screen.append(node('p', 'tw-wordmark', 'Tripwise'), main);
+  document.body.appendChild(screen);
+}
+
 // ---------- Fit a portrait screen to the window ----------
 // The screen keeps its phone layout and shrinks to the window's height instead of scrolling.
 // The page's CSS applies it with `zoom: var(--fit, 1)`. `computerOnly`: on touch devices it stays full size.

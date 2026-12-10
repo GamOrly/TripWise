@@ -103,17 +103,27 @@ export function routeEditor({ trip, view, editable, saveLabel, savedText, inert 
     showToast(message);
   }
 
-  $('pending-save').addEventListener('click', async () => {
+  // Save or discard: both buttons wait for the answer. When it fails, the change stays as it was.
+  let settling = false;
+  async function finishChange(action, message) {
+    if (settling || !trip.pending) return;
+    settling = true;
     const { day, slot } = trip.pending;
-    changed(await commitChange(trip.id));
-    settle(day, slot, savedText);
-  });
+    const buttons = [$('pending-save'), $('pending-discard')];
+    for (const b of buttons) b.disabled = true;
+    try {
+      changed(await action(trip.id));
+      settle(day, slot, message);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      settling = false;
+      for (const b of buttons) b.disabled = false;
+    }
+  }
 
-  $('pending-discard').addEventListener('click', async () => {
-    const { day, slot } = trip.pending;
-    changed(await discardChange(trip.id));
-    settle(day, slot, 'Change discarded.');
-  });
+  $('pending-save').addEventListener('click', () => finishChange(commitChange, savedText));
+  $('pending-discard').addEventListener('click', () => finishChange(discardChange, 'Change discarded.'));
 
   // The page's Back link: leaving with a change that is not saved asks first; "Leave" discards it.
   back?.addEventListener('click', (e) => {
@@ -122,7 +132,12 @@ export function routeEditor({ trip, view, editable, saveLabel, savedText, inert 
     const close = openSheet($('leave-sheet'));
     $('leave').onclick = async () => {
       close();
-      changed(await discardChange(trip.id));
+      try {
+        changed(await discardChange(trip.id));
+      } catch (err) {
+        showToast(err.message);
+        return;
+      }
       location.href = back.href;
     };
   });

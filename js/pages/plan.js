@@ -6,6 +6,7 @@
 import { requireOwner, getTrip, saveAsTrip, canEdit } from '../data.js';
 import { icon } from '../icons.js';
 import { routeEditor } from '../editor.js';
+import { showToast, showLoadError } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,10 +17,13 @@ window.addEventListener('pageshow', (e) => {
 
 const session = await requireOwner();
 const id = new URLSearchParams(location.search).get('id') || '';
-const trip = session && id ? await getTrip(id) : null;
+// false: the trip could not be loaded.
+const trip = session && id ? await getTrip(id).catch(() => false) : null;
 
 if (!session) {
   // requireOwner() is on its way to the sign-in page.
+} else if (trip === false) {
+  showLoadError();
 } else if (trip?.status === 'saved') {
   // Already saved (for example the browser's Back after "Save as trip"): the Trip screen, where it can still be edited.
   location.replace(`trip.html?id=${encodeURIComponent(trip.id)}`);
@@ -51,7 +55,14 @@ if (!session) {
 
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;
-    const saved = await saveAsTrip(trip.id);
+    let saved;
+    try {
+      saved = await saveAsTrip(trip.id);
+    } catch (err) {
+      saveBtn.disabled = false;
+      showToast(err.message);
+      return;
+    }
     location.href = `index.html?saved=${encodeURIComponent(saved.id)}`;
   });
   $('details').hidden = false;

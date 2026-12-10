@@ -2,8 +2,8 @@
 
 import { ICON_NAMES, icon } from '../icons.js';
 import { showToast, openSheet } from '../ui.js';
-import { getTrips, tripImage, tripName, resetDemo } from '../data.js';
-import { formatRange, tripTiming } from '../dates.js';
+import { tripImage, tripName } from '../data.js';
+import { formatRange, tripTiming, addDays, todayISO } from '../dates.js';
 
 const COLOURS = ['ivory', 'sand', 'sand-soft', 'surface', 'navy', 'deep-teal', 'teal', 'teal-tint', 'coral', 'coral-muted',
   'success', 'success-light', 'error', 'error-light', 'warning-light', 'text-2', 'text-3', 'border', 'divider'];
@@ -34,7 +34,7 @@ for (const name of ICON_NAMES) {
   icons.appendChild(cell);
 }
 
-// Trip cards from the demo data: the first saved trip as a hero, the rest as rows.
+// Trip cards from sample trips: the first as a hero, the rest as rows.
 const CHIP = { past: ['tw-chip--past', 'Past'], current: ['tw-chip--upcoming', 'Upcoming'], upcoming: ['tw-chip--upcoming', 'Upcoming'] };
 
 function tripImageEl(trip, imgClass, placeholderClass) {
@@ -55,7 +55,8 @@ function chip(trip) {
   return el('span', `tw-chip ${cls}`, label);
 }
 
-const trips = (await getTrips()).filter((t) => t.status === 'saved');
+const sample = (destinations, from, days) => ({ destinations, start_date: addDays(todayISO(), from), end_date: addDays(todayISO(), from + days) });
+const trips = [sample(['Japan'], 45, 10), sample(['Italy'], -90, 11), sample(['Athens', 'Crete'], 120, 6), sample(['Iceland'], 200, 7)];
 const list = document.getElementById('trip-cards');
 trips.forEach((trip, i) => {
   const range = formatRange(trip.start_date, trip.end_date);
@@ -100,8 +101,4 @@ document.getElementById('show-toast').addEventListener('click', () => {
 });
 document.getElementById('show-sheet').addEventListener('click', () => {
   openSheet(document.getElementById('hotel-sheet'));
-});
-document.getElementById('reset-demo').addEventListener('click', async () => {
-  await resetDemo();
-  location.reload();
 });

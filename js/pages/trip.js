@@ -6,7 +6,7 @@
 import { getTripForViewing, setShared, tripName, canEdit, canEditDetails } from '../data.js';
 import { formatRange } from '../dates.js';
 import { icon } from '../icons.js';
-import { openSheet, showToast } from '../ui.js';
+import { openSheet, showToast, showLoadError } from '../ui.js';
 import { routeEditor } from '../editor.js';
 import { logistics } from '../logistics.js';
 
@@ -15,9 +15,12 @@ window.addEventListener('pageshow', (e) => {
   if (e.persisted) location.reload();
 });
 
-const found = await getTripForViewing(new URLSearchParams(location.search).get('id') || '');
+// false: the trip could not be loaded.
+const found = await getTripForViewing(new URLSearchParams(location.search).get('id') || '').catch(() => false);
 
-if (!found || !found.trip.plan) {
+if (found === false) {
+  showLoadError();
+} else if (!found || !found.trip.plan) {
   document.getElementById('unavailable-icon').appendChild(icon('link-off'));
   document.getElementById('unavailable').hidden = false;
   document.title = 'Trip not available · Tripwise';
@@ -53,14 +56,18 @@ if (!found || !found.trip.plan) {
     document.getElementById('share-close').appendChild(icon('close', { size: 'md' }));
     paintShare();
     share.addEventListener('click', () => openSheet(document.getElementById('share-sheet'), { returnFocus: share }));
+    let sharing = false;
     shareSwitch.addEventListener('click', async () => {
+      if (sharing) return;
+      sharing = true;
       try {
         trip = { ...trip, is_shared: (await setShared(trip.id, !trip.is_shared)).is_shared };
+        paintShare();
       } catch (err) {
         showToast(err.message);
-        return;
+      } finally {
+        sharing = false;
       }
-      paintShare();
     });
     shareUrl.addEventListener('focus', () => shareUrl.select());
     document.getElementById('share-copy').addEventListener('click', async () => {

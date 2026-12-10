@@ -313,11 +313,14 @@ export function logistics({ trip, editable, onChange }) {
       paint();
     });
     saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
       try {
         changed(await saveNotes(trip.id, notesDraft));
       } catch (err) {
         showToast(err.message);
         return;
+      } finally {
+        saveBtn.disabled = false;
       }
       editingNotes = false;
       renderBar();
@@ -395,6 +398,16 @@ export function logistics({ trip, editable, onChange }) {
   const readFlights = () => Object.fromEntries(LEGS.map(([dir]) => [dir,
     Object.fromEntries(LEG_FIELDS.map((k) => [k, flightForm.elements[`${dir}.${k}`].value]))]));
 
+  // A save takes a moment: the button waits, so a second tap doesn't save twice.
+  // Returns the function that frees it, or null when it is already waiting.
+  function busyButton(button) {
+    if (button.disabled) return null;
+    button.disabled = true;
+    return () => {
+      button.disabled = false;
+    };
+  }
+
   // After a save or a removal: the details again, with the change, or the button when nothing is left.
   function afterChange(kind, message) {
     renderBar();
@@ -420,11 +433,15 @@ export function logistics({ trip, editable, onChange }) {
     e.preventDefault();
     const flights = readFlights();
     if (showErrors(flightForm, FLIGHT_NAMES, flightErrors(flights))) return;
+    const done = busyButton(flightForm.querySelector('[type="submit"]'));
+    if (!done) return;
     try {
       changed(await saveFlights(trip.id, flights));
     } catch (err) {
       showToast(err.message);
       return;
+    } finally {
+      done();
     }
     closeForm();
     afterChange('flights', 'Flights saved.');
@@ -480,11 +497,15 @@ export function logistics({ trip, editable, onChange }) {
       delete errors.city;
     }
     if (showErrors(hotelForm, HOTEL_FIELDS, errors)) return;
+    const done = busyButton(hotelForm.querySelector('[type="submit"]'));
+    if (!done) return;
     try {
       changed(await saveHotel(trip.id, hotelIndex, hotel));
     } catch (err) {
       showToast(err.message);
       return;
+    } finally {
+      done();
     }
     closeForm();
     afterChange('hotels', 'Hotel saved.');
@@ -505,12 +526,16 @@ export function logistics({ trip, editable, onChange }) {
     $('remove-text').textContent = text;
     const close = openSheet($('remove-sheet'), { returnFocus: chip(kind) });
     $('remove-confirm').onclick = async () => {
+      const done = busyButton($('remove-confirm'));
+      if (!done) return;
       try {
         changed(await remove());
       } catch (err) {
         close();
         showToast(err.message);
         return;
+      } finally {
+        done();
       }
       close();
       afterChange(kind, toast);

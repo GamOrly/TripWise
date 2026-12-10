@@ -434,7 +434,8 @@ if (session) {
   $('flex-close').appendChild(icon('close'));
 
   const from = params.get('from');
-  const earlier = from && (await getTrip(from));
+  // If the earlier draft can't be loaded, the form simply starts empty.
+  const earlier = from && (await getTrip(from).catch(() => null));
   if (earlier && earlier.status === 'draft') fillForm(earlier);
 
   renderTags();

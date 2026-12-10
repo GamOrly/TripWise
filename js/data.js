@@ -1,21 +1,16 @@
 // The only data layer of the app. Screens call these functions and never touch storage directly.
-// Sign-in: Supabase Auth (backend milestone 1, spec/ARCHITECTURE.md 5.1).
-// Trips: still demo data in localStorage until backend milestone 3, then Supabase; routes: api/generate-trip.js
-// in milestone 4. The screens do not change.
+// Sign-in: Supabase Auth (spec/ARCHITECTURE.md 5.1). Trips: the `trips` table in Supabase, where Row Level Security
+// lets each user reach only their own rows (5.3). Routes and replacements are still demo data until backend
+// milestone 4 (api/generate-trip.js).
 //
-// A trip has the shape of a row in the `trips` table (spec/ARCHITECTURE.md 4.1).
-// Demo-only additions, to be settled with the backend: day.city, activity.start_time,
-// activity.end_time, activity.image, route.cities, route.highlights, route.image, `avoid` (names of the
-// activities the owner replaced, oldest first, so they are offered again only when nothing else is left), and
-// `pending` (one replacement shown to the owner but not saved yet: { kind: 'activity' | 'day', day, slot, activities }).
+// A trip has the shape of a row in the `trips` table (spec/ARCHITECTURE.md 4.1). Inside it: day.city,
+// activity.start_time, activity.end_time, activity.image, route.cities, route.highlights, route.image, `avoid`
+// (names of the activities the owner replaced, oldest first, so they are offered again only when nothing else is
+// left), and `pending` (one replacement shown to the owner but not saved yet:
+// { kind: 'activity' | 'day', day, slot, activities, token }).
 
-import { todayISO, addDays, daysBetween, dayCount, tripTiming } from './dates.js';
+import { addDays, dayCount, tripTiming } from './dates.js';
 import { db, arrivalHash } from './supabase.js';
-
-const STORE_KEY = 'tripwise.demo.v1';
-// Bump when the demo data itself changes (new photos, new trips): saved demo data from older versions is rebuilt.
-const SEED_VERSION = 7;
-const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 
 // ---------- Images ----------
 
@@ -250,219 +245,71 @@ function fitStops(stops, total) {
   return stops.map(([city], i) => [city, counts[i]]);
 }
 
-function trip(fields) {
-  return {
-    owner_id: OWNER_ID,
-    status: 'saved',
-    flex_days: 0,
-    has_children: true,
-    children_ages: [6, 8],
-    budget_tier: 'mid',
-    trip_type: 'mixed',
-    routes: null,
-    selected_route: null,
-    plan: null,
-    flights: null,
-    hotels: null,
-    notes: null,
-    is_shared: false,
-    reminder_sent_at: null,
-    ...fields,
-  };
-}
-
-// ---------- The 6 demo trips, with dates relative to today ----------
-
-function buildSeed(today) {
-  const at = (offset) => addDays(today, offset);
-  const created = new Date().toISOString();
-
-  // 1–2: past trips
-  const italyStart = at(-90);
-  const spainStart = at(-235);
-  // 3: happening now
-  const greeceStart = at(-2);
-  // 4: upcoming, shared, with flights, hotels and notes
-  const japanStart = at(45);
-  const japanEnd = addDays(japanStart, 10);
-  // 5: upcoming, no flights
-  const usaStart = at(120);
-  // 6: draft with 3 routes
-  const draftStart = at(200);
-
-  return [
-    trip({
-      id: 'trip-italy', destinations: ['Italy'], start_date: italyStart, end_date: addDays(italyStart, 11),
-      budget_tier: 'mid', trip_type: 'mixed', selected_route: 0, created_at: created,
-      plan: route(italyStart, {
-        title: 'Rome and Florence at a family pace',
-        summary: 'Twelve days between Rome and Florence, with a park every afternoon.',
-        cities: ['Rome', 'Florence'], highlights: ['Classic sights in short visits', 'Gardens for the afternoons'],
-        image: 'img/trip-italy.jpg', stops: [['Rome', 6], ['Florence', 6]],
-      }),
-      notes: 'The kids loved the gelato near the Pantheon.\nVatican Museums: https://www.museivaticani.va',
-    }),
-    trip({
-      id: 'trip-spain', destinations: ['Spain'], start_date: spainStart, end_date: addDays(spainStart, 10),
-      budget_tier: 'budget', trip_type: 'mixed', children_ages: [5, 7], selected_route: 0, created_at: created,
-      plan: route(spainStart, {
-        title: 'Barcelona and Madrid',
-        summary: 'Beaches and parks in Barcelona, museums and gardens in Madrid.',
-        cities: ['Barcelona', 'Madrid'], highlights: ['Beach days', 'Short museum visits'],
-        image: 'img/trip-spain.jpg', stops: [['Barcelona', 6], ['Madrid', 5]],
-      }),
-    }),
-    trip({
-      id: 'trip-greece', destinations: ['Athens', 'Crete'], start_date: greeceStart, end_date: addDays(greeceStart, 6),
-      budget_tier: 'mid', trip_type: 'nature', children_ages: [4, 9], selected_route: 0, created_at: created,
-      plan: route(greeceStart, {
-        title: 'Athens with kids, relaxed pace',
-        summary: 'Two days in Athens and five on Crete, with short activities and a midday rest.',
-        cities: ['Athens', 'Crete'], highlights: ['Short walks with a midday rest', 'Shallow beaches'],
-        image: null, stops: [['Athens', 2], ['Crete', 5]],
-      }),
-      flights: {
-        outbound: { date: greeceStart, time: '06:30', arrival_time: '09:05', from: 'TLV', to: 'ATH', flight_number: 'A3 929' },
-        return: { date: addDays(greeceStart, 6), time: '21:15', arrival_time: '23:10', from: 'HER', to: 'TLV', flight_number: 'A3 1928' },
-      },
-      hotels: [{ name: 'Electra Palace Athens', city: 'Athens', check_in: greeceStart, check_out: addDays(greeceStart, 2) }],
-    }),
-    trip({
-      id: 'trip-japan', destinations: ['Japan'], start_date: japanStart, end_date: japanEnd,
-      flex_days: 3, budget_tier: 'budget', trip_type: 'nature', is_shared: true, selected_route: 0, created_at: created,
-      plan: route(japanStart, {
-        title: 'Nature & Culture',
-        summary: 'A mix of iconic sights and local experiences, suitable for children.',
-        cities: ['Tokyo', 'Kyoto', 'Osaka'], highlights: ['A mix of iconic sights and local experiences', 'Suitable for children'],
-        image: 'img/route-pagoda.jpg', stops: [['Tokyo', 4], ['Hakone', 2], ['Kyoto', 3], ['Osaka', 2]],
-      }),
-      flights: {
-        outbound: { date: japanStart, time: '23:10', arrival_time: '17:40', from: 'TLV', to: 'NRT', flight_number: 'LY 91' },
-        return: { date: japanEnd, time: '13:20', arrival_time: '19:35', from: 'KIX', to: 'TLV', flight_number: 'LY 98' },
-      },
-      hotels: [
-        { name: 'Hotel Gracery Shinjuku', city: 'Tokyo', check_in: japanStart, check_out: addDays(japanStart, 4) },
-        { name: 'Hakone Ryokan Hanaoi', city: 'Hakone', check_in: addDays(japanStart, 4), check_out: addDays(japanStart, 6) },
-        { name: 'Kyoto Tower Hotel', city: 'Kyoto', check_in: addDays(japanStart, 6), check_out: addDays(japanStart, 9) },
-        { name: 'Cross Hotel Osaka', city: 'Osaka', check_in: addDays(japanStart, 9), check_out: japanEnd },
-      ],
-      notes: 'Packing list: rain jackets, comfortable shoes, travel adapters.\nJR Pass info: https://www.japanrailpass.net',
-    }),
-    trip({
-      id: 'trip-usa', destinations: ['USA – National Parks'], start_date: usaStart, end_date: addDays(usaStart, 13),
-      budget_tier: 'mid', trip_type: 'nature', children_ages: [6, 8, 11], selected_route: 0, created_at: created,
-      plan: route(usaStart, {
-        title: 'Canyons of the Southwest',
-        summary: 'Zion, Bryce and the Grand Canyon, with short trails and long views.',
-        cities: ['Utah', 'Arizona'], highlights: ['Easy trails', 'Junior Ranger badges'],
-        image: 'img/trip-usa.jpg', stops: [['Utah', 7], ['Arizona', 7]],
-      }),
-    }),
-    trip({
-      id: 'trip-japan-draft', status: 'draft', destinations: ['Japan'], start_date: draftStart, end_date: addDays(draftStart, 9),
-      flex_days: 3, budget_tier: 'budget', trip_type: 'nature', created_at: created,
-      routes: JAPAN_ROUTES.map((r) => route(draftStart, r)),
-    }),
-  ];
-}
-
-// ---------- Storage ----------
-
-// Moves every date in a trip by `days`, so saved demo data stays relative to today.
-function shiftTrip(t, days) {
-  const s = (iso) => (iso ? addDays(iso, days) : iso);
-  const shiftRoute = (r) => r && { ...r, days: r.days.map((d) => ({ ...d, date: s(d.date) })) };
-  return {
-    ...t,
-    start_date: s(t.start_date),
-    end_date: s(t.end_date),
-    plan: shiftRoute(t.plan),
-    routes: t.routes && t.routes.map(shiftRoute),
-    flights: t.flights && Object.fromEntries(Object.entries(t.flights).map(([k, f]) => [k, f && { ...f, date: s(f.date) }])),
-    hotels: t.hotels && t.hotels.map((h) => ({ ...h, check_in: s(h.check_in), check_out: s(h.check_out) })),
-  };
-}
-
-function readJSON(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key));
-  } catch {
-    return null;
-  }
-}
-
-function writeJSON(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage blocked (private mode): the demo still works for this page view.
-  }
-}
-
-let memory = null;
-
-function load() {
-  const today = todayISO();
-  const stored = memory || readJSON(STORE_KEY);
-  if (!stored || !Array.isArray(stored.trips) || stored.seed_version !== SEED_VERSION) {
-    memory = { seed_version: SEED_VERSION, seeded_on: today, trips: buildSeed(today) };
-    writeJSON(STORE_KEY, memory);
-    return memory;
-  }
-  const drift = daysBetween(stored.seeded_on, today);
-  memory = drift === 0 ? stored : { seed_version: SEED_VERSION, seeded_on: today, trips: stored.trips.map((t) => shiftTrip(t, drift)) };
-  if (drift !== 0) writeJSON(STORE_KEY, memory);
-  return memory;
-}
-
-function save(state) {
-  memory = state;
-  writeJSON(STORE_KEY, state);
-}
-
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
-// ---------- Trips ----------
+// ---------- Trips (Supabase) ----------
 
+const LOAD_FAILED = 'Something went wrong. Please try again.';
+const NOT_AVAILABLE = 'This trip is not available.';
+const ONE_CHANGE = 'Save or discard this change to make another one.';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Runs a database query. The raw Supabase error never reaches the screen.
+async function query(run) {
+  let result;
+  try {
+    result = await run();
+  } catch {
+    throw new Error(LOAD_FAILED);
+  }
+  if (result.error) throw new Error(LOAD_FAILED);
+  return result.data;
+}
+
+// The signed-in user's saved trips and drafts, with the fields the lists need.
 export async function getTrips() {
-  return clone(load().trips);
+  return query(() => db.from('trips').select('id, status, destinations, start_date, end_date, created_at').order('start_date'));
 }
 
+// One of the signed-in user's trips, or null (also for another user's trip, and for an address that is not an id).
 export async function getTrip(id) {
-  const t = load().trips.find((x) => x.id === id);
-  return t ? clone(t) : null;
+  if (!UUID.test(id || '')) return null;
+  return query(() => db.from('trips').select('*').eq('id', id).maybeSingle());
 }
 
-// Inserts or updates a trip, like an upsert on `trips`.
-export async function saveTrip(tripRow) {
-  const state = load();
-  const row = clone(tripRow);
-  if (!row.id) row.id = `trip-${Date.now().toString(36)}`;
-  if (!row.created_at) row.created_at = new Date().toISOString();
-  if (dayCount(row.start_date, row.end_date) < 1) throw new Error('End date must be after the start date.');
-  const i = state.trips.findIndex((x) => x.id === row.id);
-  if (i === -1) state.trips.push(row);
-  else state.trips[i] = row;
-  save(state);
-  return clone(row);
+// Changes only the columns in `changes`, never the whole row from a copy in the browser (ARCHITECTURE 11.1).
+// `where` adds conditions the row must still meet when it is written. Returns the row as saved, or null when
+// no row met them.
+async function updateTrip(id, changes, where = (q) => q) {
+  return query(() => where(db.from('trips').update(changes).eq('id', id)).select('*').maybeSingle());
 }
 
-// What a visitor may see. Real app: Row Level Security does this. Demo: the same rule in code.
+// updateTrip() for a change that must wait while a route change is not saved: checked by the database in the same
+// step as the write, so a change made meanwhile in another tab or on another device is not written over.
+async function updateWithNoPending(id, changes, where = (q) => q) {
+  const row = await updateTrip(id, changes, (q) => where(q.is('pending', null)));
+  if (row) return row;
+  const now = await getTrip(id);
+  throw new Error(now?.pending ? ONE_CHANGE : NOT_AVAILABLE);
+}
+
+// What a visitor may see. The owner reads the row itself. Anyone else, signed in or not, gets a trip only through
+// get_shared_trip(), which returns it only while it is shared, and without the owner's unsaved change.
 // Returns { trip, mode: 'owner' | 'viewer' }, or null when the trip is missing, a draft, or not shared with a visitor.
 export async function getTripForViewing(id) {
-  const trip = await getTrip(id);
-  if (!trip || trip.status !== 'saved') return null;
+  if (!UUID.test(id || '')) return null;
   if (await getSession()) {
-    // Signed out later (Back/Forward restores this page from the browser's cache, or another tab signs out):
-    // load the page again, so it shows only what a visitor may see.
-    watchSession(() => location.reload());
-    return { trip, mode: 'owner' };
+    const own = await getTrip(id);
+    if (own) {
+      if (own.status !== 'saved') return null;
+      // Signed out later (Back/Forward restores this page from the browser's cache, or another tab signs out):
+      // load the page again, so it shows only what a visitor may see.
+      watchSession(() => location.reload());
+      return { trip: own, mode: 'owner' };
+    }
   }
-  if (!trip.is_shared) return null;
-  // A visitor sees only what was saved, never a change the owner has not saved yet.
-  delete trip.pending;
-  delete trip.avoid;
-  return { trip, mode: 'viewer' };
+  const shared = await query(() => db.rpc('get_shared_trip', { trip_id: id }));
+  return shared ? { trip: shared, mode: 'viewer' } : null;
 }
 
 // ---------- Destination suggestions ----------
@@ -527,7 +374,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Creates 3 route options from the Create trip form and stores them as a draft trip. Returns the draft's id.
 // input: { destinations, start_date, end_date, flex_days, has_children, children_ages, budget_tier, trip_type }
-// Real app: api/ask.js (action "generate") asks Gemini, checks the JSON, and the draft row goes to Supabase.
+// Real app (milestone 4): api/generate-trip.js asks the model and checks the JSON.
 // Demo: the 3 Japan routes, fitted to the trip's length, after a short wait. `fail` simulates a model error (screen 11).
 export async function generateRoutes(input, { fail = false } = {}) {
   const days = dayCount(input.start_date, input.end_date);
@@ -540,7 +387,8 @@ export async function generateRoutes(input, { fail = false } = {}) {
     const cities = stops.length === r.stops.length ? r.cities : stops.map(([city]) => city);
     return route(input.start_date, { ...r, cities, stops }, youngest);
   });
-  const draft = await saveTrip(trip({ ...input, status: 'draft', routes }));
+  // The owner is filled in by the database (user_id defaults to the signed-in user).
+  const draft = await query(() => db.from('trips').insert({ ...input, status: 'draft', routes }).select('id').single());
   return draft.id;
 }
 
@@ -559,10 +407,10 @@ export function canEdit(t) {
   return t.status === 'saved' && tripTiming(t) !== 'past';
 }
 
-// The trip being edited. Throws when it is missing or may not be changed.
-function editableTrip(state, id) {
-  const t = state.trips.find((x) => x.id === id);
-  if (!canEdit(t)) throw new Error('This trip is not available.');
+// The trip being edited, as it is in the database now. Throws when it is missing or may not be changed.
+async function editableTrip(id) {
+  const t = await getTrip(id);
+  if (!canEdit(t)) throw new Error(NOT_AVAILABLE);
   return t;
 }
 
@@ -587,17 +435,12 @@ function alternativesFor(t, dayIndex, count) {
 // "View route" on Choose Your Route: the chosen option becomes the draft's plan.
 // Choosing the same option again keeps its replacements; another option starts from that option as created.
 export async function selectRoute(id, index) {
-  const state = load();
-  const t = state.trips.find((x) => x.id === id);
-  if (!t || t.status !== 'draft' || !t.routes?.[index]) throw new Error('This trip is not available.');
-  if (t.selected_route !== index || !t.plan) {
-    t.selected_route = index;
-    t.plan = clone(t.routes[index]);
-    t.avoid = [];
-    delete t.pending;
-    save(state);
-  }
-  return clone(t);
+  const t = await getTrip(id);
+  if (!t || t.status !== 'draft' || !t.routes?.[index]) throw new Error(NOT_AVAILABLE);
+  if (t.selected_route === index && t.plan) return t;
+  const row = await updateTrip(id, { selected_route: index, plan: t.routes[index], avoid: [], pending: null }, (q) => q.eq('status', 'draft'));
+  if (!row) throw new Error(NOT_AVAILABLE);
+  return row;
 }
 
 // The route as the owner sees it: the plan with the change that is not saved yet (if any) in place.
@@ -613,14 +456,19 @@ export function shownPlan(t) {
 
 // One change at a time: a new replacement waits until the last one is saved or discarded.
 function noPending(t) {
-  if (t.pending) throw new Error('Save or discard this change to make another one.');
+  if (t.pending) throw new Error(ONE_CHANGE);
+}
+
+// Keeps a replacement that is shown but not saved. `token` tells this change apart from a later one.
+function savePending(id, change) {
+  return updateWithNoPending(id, { pending: { ...change, token: crypto.randomUUID() } });
 }
 
 // Edit Activity: 3 activities for day `dayIndex` (fewer only when the city has fewer than that to offer).
 export async function getAlternatives(id, dayIndex, { fail = false } = {}) {
   await wait(1000);
   if (fail) throw new Error("We couldn't find new activities. Please try again.");
-  const t = editableTrip(load(), id);
+  const t = await editableTrip(id);
   noPending(t);
   return alternativesFor(t, dayIndex, 3);
 }
@@ -628,68 +476,53 @@ export async function getAlternatives(id, dayIndex, { fail = false } = {}) {
 // "Replace activity" on Edit Activity: `activity` will take the place of the one at `slot`, at the same hours.
 // It is only shown for now (`pending`); commitChange() puts it in the plan, discardChange() drops it.
 export async function replaceActivity(id, dayIndex, slot, activity) {
-  const state = load();
-  const t = editableTrip(state, id);
+  const t = await editableTrip(id);
   noPending(t);
   const old = t.plan.days[dayIndex].activities[slot];
   // Checked in code, like a model answer: it must still be allowed for this day.
   const allowed = alternativesFor(t, dayIndex, Infinity).find((a) => a.name === activity.name);
   if (!allowed) throw new Error("We couldn't replace the activity. Please try again.");
-  t.pending = { kind: 'activity', day: dayIndex, slot, activities: [{ ...allowed, start_time: old.start_time, end_time: old.end_time }] };
-  save(state);
-  return clone(t);
+  return savePending(id, { kind: 'activity', day: dayIndex, slot, activities: [{ ...allowed, start_time: old.start_time, end_time: old.end_time }] });
 }
 
 // Replace whole day: 3 new activities at the day's hours, waiting to be saved or discarded like a single activity.
 export async function replaceDay(id, dayIndex, { fail = false } = {}) {
   await wait(1500);
   if (fail) throw new Error("We couldn't replace the day. Please try again.");
-  const state = load();
-  const t = editableTrip(state, id);
+  const t = await editableTrip(id);
   noPending(t);
   const day = t.plan.days[dayIndex];
   const fresh = alternativesFor(t, dayIndex, day.activities.length);
   if (fresh.length < day.activities.length) throw new Error('No more new activities for this day.');
-  t.pending = { kind: 'day', day: dayIndex, activities: day.activities.map((old, i) => ({ ...fresh[i], start_time: old.start_time, end_time: old.end_time })) };
-  save(state);
-  return clone(t);
+  return savePending(id, { kind: 'day', day: dayIndex, activities: day.activities.map((old, i) => ({ ...fresh[i], start_time: old.start_time, end_time: old.end_time })) });
 }
 
 // "Save changes to trip" (a saved trip) or "Keep change" (a draft): the waiting change goes into the plan.
 export async function commitChange(id) {
-  const state = load();
-  const t = editableTrip(state, id);
+  const t = await editableTrip(id);
   const p = t.pending;
-  if (!p) return clone(t);
+  if (!p) return t;
   const day = t.plan.days[p.day];
   const out = p.kind === 'activity' ? [day.activities[p.slot].name] : day.activities.map((a) => a.name);
-  t.plan = shownPlan(t);
-  delete t.pending;
-  t.avoid = [...(t.avoid || []).filter((name) => !out.includes(name)), ...out];
-  save(state);
-  return clone(t);
+  const avoid = [...(t.avoid || []).filter((name) => !out.includes(name)), ...out];
+  // Written only if the same change is still waiting.
+  const row = await updateTrip(id, { plan: shownPlan(t), pending: null, avoid }, (q) => q.eq('pending->>token', p.token));
+  return row || editableTrip(id);
 }
 
 // "Discard change" (or "Leave" without saving): the route stays exactly as it was.
 export async function discardChange(id) {
-  const state = load();
-  const t = state.trips.find((x) => x.id === id);
-  if (!t) throw new Error('This trip is not available.');
-  delete t.pending;
-  save(state);
-  return clone(t);
+  const row = await updateTrip(id, { pending: null });
+  if (!row) throw new Error(NOT_AVAILABLE);
+  return row;
 }
 
 // Save as trip (F10): the draft becomes a saved trip, with its plan as edited.
 export async function saveAsTrip(id) {
-  const state = load();
-  const t = editableTrip(state, id);
-  if (t.status !== 'draft') throw new Error('This trip is not available.');
+  const t = await editableTrip(id);
+  if (t.status !== 'draft') throw new Error(NOT_AVAILABLE);
   noPending(t);
-  t.status = 'saved';
-  delete t.avoid;
-  save(state);
-  return clone(t);
+  return updateWithNoPending(id, { status: 'saved', avoid: [] }, (q) => q.eq('status', 'draft'));
 }
 
 // ---------- Flights, hotels and notes (F17, F18, F19) ----------
@@ -706,11 +539,16 @@ export function canEditDetails(t) {
   return t?.status === 'saved';
 }
 
-async function detailsTrip(state, id) {
-  const t = state.trips.find((x) => x.id === id);
-  if (!(await getSession()) || !canEditDetails(t)) throw new Error('This trip is not available.');
+async function detailsTrip(id) {
+  const t = await getTrip(id);
+  if (!canEditDetails(t)) throw new Error(NOT_AVAILABLE);
   noPending(t);
   return t;
+}
+
+// Writes one of the owner's details (flights, hotels or notes), and nothing else.
+function saveDetail(id, changes) {
+  return updateWithNoPending(id, changes, (q) => q.eq('status', 'saved'));
 }
 
 // A flight leg as typed: trimmed, airport codes in capitals, empty fields left out. null when nothing was typed.
@@ -767,22 +605,16 @@ const invalid = (errors) => {
   if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
 };
 
-// Save on Add flights / Edit flights. Checked here too, like the database would.
+// Save on Add flights / Edit flights. Checked here too, like the database does.
 export async function saveFlights(id, flights) {
-  const state = load();
-  const t = await detailsTrip(state, id);
+  await detailsTrip(id);
   invalid(flightErrors(flights));
-  t.flights = { outbound: cleanLeg(flights.outbound), return: cleanLeg(flights.return) };
-  save(state);
-  return clone(t);
+  return saveDetail(id, { flights: { outbound: cleanLeg(flights.outbound), return: cleanLeg(flights.return) } });
 }
 
 export async function removeFlights(id) {
-  const state = load();
-  const t = await detailsTrip(state, id);
-  t.flights = null;
-  save(state);
-  return clone(t);
+  await detailsTrip(id);
+  return saveDetail(id, { flights: null });
 }
 
 // The cities of the trip's route, in route order, each once. The hotel form offers them first.
@@ -808,58 +640,36 @@ const byCheckIn = (a, b) => a.check_in.localeCompare(b.check_in) || a.check_out.
 
 // Adds a hotel (index null) or changes the one at `index`. The list stays in check-in order.
 export async function saveHotel(id, index, hotel) {
-  const state = load();
-  const t = await detailsTrip(state, id);
+  const t = await detailsTrip(id);
   invalid(hotelErrors(hotel));
   const row = { name: hotel.name.trim(), city: hotel.city.trim(), check_in: hotel.check_in, check_out: hotel.check_out };
   const hotels = [...(t.hotels || [])];
   if (index == null) hotels.push(row);
   else if (hotels[index]) hotels[index] = row;
   else throw new Error('This hotel is not available.');
-  t.hotels = hotels.sort(byCheckIn);
-  save(state);
-  return clone(t);
+  return saveDetail(id, { hotels: hotels.sort(byCheckIn) });
 }
 
 export async function removeHotel(id, index) {
-  const state = load();
-  const t = await detailsTrip(state, id);
+  const t = await detailsTrip(id);
   if (!t.hotels?.[index]) throw new Error('This hotel is not available.');
-  t.hotels = t.hotels.filter((_, i) => i !== index);
-  if (!t.hotels.length) t.hotels = null;
-  save(state);
-  return clone(t);
+  const hotels = t.hotels.filter((_, i) => i !== index);
+  return saveDetail(id, { hotels: hotels.length ? hotels : null });
 }
 
 // "Save notes". Empty notes are saved as null.
 export async function saveNotes(id, text) {
-  const state = load();
-  const t = await detailsTrip(state, id);
+  await detailsTrip(id);
   const notes = String(text ?? '').replace(/\s+$/, '');
   if (notes.length > NOTES_MAX) throw new Error(`Notes can be up to ${NOTES_MAX} characters.`);
-  t.notes = notes.trim() ? notes : null;
-  save(state);
-  return clone(t);
+  return saveDetail(id, { notes: notes.trim() ? notes : null });
 }
 
 // The Shared switch: only this field changes, so nothing else on the trip is written from an old copy.
 export async function setShared(id, shared) {
-  const state = load();
-  const t = state.trips.find((x) => x.id === id);
-  if (!(await getSession()) || t?.status !== 'saved') throw new Error('This trip is not available.');
-  t.is_shared = Boolean(shared);
-  save(state);
-  return clone(t);
-}
-
-export async function resetDemo() {
-  memory = null;
-  try {
-    localStorage.removeItem(STORE_KEY);
-  } catch {
-    // ignore
-  }
-  load();
+  const row = await updateTrip(id, { is_shared: Boolean(shared) }, (q) => q.eq('status', 'saved'));
+  if (!row) throw new Error(NOT_AVAILABLE);
+  return row;
 }
 
 // ---------- Sign-in (Supabase Auth, spec/ARCHITECTURE.md 5.1) ----------

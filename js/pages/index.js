@@ -3,7 +3,7 @@
 import { requireOwner, getTrips, signOut, tripImage, tripName } from '../data.js';
 import { formatRange, tripTiming, sortTrips, pickFeatured } from '../dates.js';
 import { icon } from '../icons.js';
-import { showToast } from '../ui.js';
+import { showToast, showLoadError } from '../ui.js';
 
 const CHIPS = {
   current: ['tw-chip--upcoming', 'Now'],
@@ -66,8 +66,10 @@ function rowCard(trip) {
 }
 
 const session = await requireOwner();
-if (session) {
-  const trips = sortTrips((await getTrips()).filter((t) => t.status === 'saved'));
+// undefined: not signed in (on the way to Sign in), or the trips could not be loaded.
+const all = session ? await getTrips().catch(showLoadError) : undefined;
+if (all) {
+  const trips = sortTrips(all.filter((t) => t.status === 'saved'));
   // ?demo=empty shows screen 09 without touching the data (linked from styleguide.html).
   const params = new URLSearchParams(location.search);
   const shown = params.get('demo') === 'empty' ? [] : trips;
