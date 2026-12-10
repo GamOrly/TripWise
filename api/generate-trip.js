@@ -139,7 +139,10 @@ export default {
     } catch (error) {
       if (error instanceof BadRequest) return fail('bad_request');
       if (error instanceof Refused) return fail(error.code);
-      if (error instanceof InvalidOutput) return fail('invalid_output');
+      if (error instanceof InvalidOutput) {
+        console.warn('giving up:', error.problems.join('; '));
+        return fail('invalid_output');
+      }
       if (error instanceof ModelFailed) return fail('model_failed');
       console.error('unexpected error:', error?.message);
       return fail('internal');
