@@ -9,6 +9,7 @@ import { ModelFailed, askModel } from '../lib/model.js';
 import { repairRoute } from '../lib/repair.js';
 import { REVIEW_VERSION, makeRouteSafe, safeReplacements } from '../lib/review.js';
 import { getUser, readCache, useAiCall, writeCache } from '../lib/store.js';
+import { addActivityImages, addRouteImages } from '../lib/images.js';
 
 const MAX_BODY = 30 * 1024;
 
@@ -80,7 +81,8 @@ async function generate(body, user) {
     days: r.days?.map((d) => ({ ...d, destination: spelled.get(String(d.destination).toLowerCase()) })),
   }));
   const cached = aligned && checkCached(aligned, trip);
-  if (cached) return { routes: withDates(cached, trip), cached: true };
+  // Photos are added to every answer; the routes cache holds text only, and photos have their own.
+  if (cached) return { routes: withDates(await addRouteImages(cached), trip), cached: true };
 
   await countCall(user);
   // The 3 routes are generated side by side, so the wait is that of one route.
@@ -98,14 +100,14 @@ async function generate(body, user) {
     }),
   );
   await writeCache(key, trip.youngest === null ? routes : routes.map((r) => ({ ...r, safety_review: REVIEW_VERSION })));
-  return { routes: withDates(routes, trip), cached: false };
+  return { routes: withDates(await addRouteImages(routes), trip), cached: false };
 }
 
 // Replacements always go to the model: they depend on this particular plan.
 async function replace(body, user, action) {
   const wanted = readReplacement(body, action);
   await countCall(user);
-  return { activities: await safeReplacements(wanted) };
+  return { activities: await addActivityImages(await safeReplacements(wanted), wanted.day.city) };
 }
 
 async function handle(request) {

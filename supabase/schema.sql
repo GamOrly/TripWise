@@ -191,7 +191,7 @@ create table public.trips_cache (
 create table public.place_images (
   place_key   text primary key check (char_length(place_key) between 1 and 300),
   image_url   text not null check (char_length(image_url) between 1 and 2000),
-  source      text not null check (source in ('wikipedia', 'pexels', 'default')),
+  source      text not null check (source in ('wikipedia', 'commons', 'default')),
   credit      text check (char_length(credit) <= 500),
   created_at  timestamptz not null default now()
 );

@@ -133,7 +133,7 @@ Supabase: טבלה אחת, `trips`, הרשאות RLS, ו-Auth. פירוט בסע
 
 **טבלאות השרת** (רק `service_role`):
 - `trips_cache`: `destinations` (`text[]`), `days`, `month`, `budget_tier`, `trip_type`, `youngest_age` (`null` = בלי ילדים), `result` (3 מסלולים), `created_at`. מפתח ייחודי על שדות ההתאמה עם `nulls not distinct`.
-- `place_images`: `place_key` (מפתח), `image_url`, `source` (`wikipedia`/`pexels`/`default`), `credit`, `created_at`.
+- `place_images`: `place_key` (מפתח), `image_url`, `source` (`wikipedia`/`commons`/`default`), `credit`, `created_at`.
 - `ai_usage`: `user_id`, `day` (UTC), `count`. הפונקציה `use_ai_call(user, limit)` מעלה את המונה ובודקת את המגבלה בפעולה אחת, ומחזירה `false` כשהמגבלה הושגה.
 
 **הערות**
