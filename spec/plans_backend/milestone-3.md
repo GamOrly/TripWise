@@ -45,5 +45,8 @@
 
 לא נבדקו ידנית מול ה-DB האמיתי: טיסות, מלונות, הערות והחלפת יום (נבדקו מול ה-DB המדומה).
 
-## דחיפה
-עדיין לא.
+## דחיפה (10.12.2026)
+Commit `298da67` נדחף ל-`main`, והפריסה ב-Vercel במצב Ready: https://tripwise-pi-tan.vercel.app
+
+## אישור
+Milestone 3 אושר ב-10.12.2026. **פתוח להמשך:** SMTP של Gmail ו-Leaked password protection (ב-Milestone 4, לפני שמשתפים את האתר). משתמש הבדיקה `test2@example.com` נשאר ב-Supabase.
