@@ -6,6 +6,7 @@ import { replacementSchema, routeSchema } from '../lib/schema.js';
 import { ROUTE_ANGLES, replacementPrompt, routePrompt } from '../lib/prompt.js';
 import { InvalidOutput, checkReplacements, checkRoute } from '../lib/validate.js';
 import { ModelFailed, askModel } from '../lib/model.js';
+import { repairRoute } from '../lib/repair.js';
 import { getUser, readCache, useAiCall, writeCache } from '../lib/store.js';
 
 const MAX_BODY = 30 * 1024;
@@ -56,7 +57,9 @@ const withDates = (routes, trip) =>
 // A saved answer is checked again, so it matches this request just like a new one.
 function checkCached(routes, trip) {
   try {
-    return Array.isArray(routes) && routes.length === 3 ? routes.map((r) => checkRoute(r, trip)) : null;
+    if (!Array.isArray(routes) || routes.length !== 3) return null;
+    const checked = routes.map((r) => checkRoute(r, trip));
+    return checked.every((c) => !c.bad.length) ? checked.map((c) => c.route) : null;
   } catch {
     return null;
   }
@@ -80,14 +83,15 @@ async function generate(body, user) {
   // The 3 routes are generated side by side, so the wait is that of one route.
   const schema = routeSchema(trip);
   const routes = await Promise.all(
-    ROUTE_ANGLES.map((angle) =>
-      askModel({
+    ROUTE_ANGLES.map(async (angle) => {
+      const { route, bad } = await askModel({
         prompt: routePrompt(trip, angle),
         schema,
         maxTokens: 2000 + trip.days * 1000,
         check: (raw) => checkRoute(raw, trip),
-      }),
-    ),
+      });
+      return bad.length ? repairRoute(route, bad, trip) : route;
+    }),
   );
   await writeCache(key, routes);
   return { routes: withDates(routes, trip), cached: false };
