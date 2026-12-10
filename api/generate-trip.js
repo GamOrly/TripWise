@@ -107,7 +107,8 @@ async function generate(body, user) {
 async function replace(body, user, action) {
   const wanted = readReplacement(body, action);
   await countCall(user);
-  return { activities: await addActivityImages(await safeReplacements(wanted), wanted.day.city) };
+  const activities = await safeReplacements(wanted);
+  return { activities: await addActivityImages(activities, wanted.day.city, wanted.used_images) };
 }
 
 async function handle(request) {

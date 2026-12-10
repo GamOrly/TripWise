@@ -9,7 +9,7 @@
 import { getAlternatives, replaceActivity, replaceDay, commitChange, discardChange, shownPlan } from './data.js';
 import { icon } from './icons.js';
 import { showToast, openSheet } from './ui.js';
-import { el, riskChip, thumb, timeRange, dayLabel, activityCard, openActivitySheet, dayTabs } from './render.js';
+import { el, riskChip, thumb, timeRange, dayLabel, activityCard, openActivitySheet, dayTabs, photoCredit } from './render.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -206,9 +206,7 @@ export function routeEditor({ trip, view, editable, saveLabel, savedText, inert 
       $('pending-save').focus();
     } catch (err) {
       setBusy(false);
-      $('day-failed-text').textContent = err.message === 'No more new activities for this day.'
-        ? 'No more new activities for this day.'
-        : "We couldn't replace the day. Please try again.";
+      $('day-failed-text').textContent = err.code === 'daily_limit' ? err.message : "We couldn't replace the day. Please try again.";
       $('day-failed').hidden = false;
       setDayButton('retry');
       replaceDayBtn.focus();
@@ -233,6 +231,8 @@ export function routeEditor({ trip, view, editable, saveLabel, savedText, inert 
     const chip = riskChip(a);
     if (chip) head.appendChild(chip);
     text.append(head, el('span', 'tw-option__why', a.reason));
+    const credit = photoCredit(a);
+    if (credit) text.appendChild(credit);
     const input = el('input');
     input.type = 'radio';
     input.name = 'alternative';
@@ -253,15 +253,16 @@ export function routeEditor({ trip, view, editable, saveLabel, savedText, inert 
     try {
       const fail = failFirst.alternatives;
       failFirst.alternatives = false;
-      const options = await getAlternatives(trip.id, asked.dayIndex, { fail });
+      const options = await getAlternatives(trip.id, asked.dayIndex, asked.slot, { fail });
       if (picking !== asked) return;
       picking.options = options;
       list.replaceChildren(...options.map(radioOption));
       $('alt-none').hidden = options.length > 0;
       replaceBtn.disabled = options.length === 0;
       list.querySelector('input')?.focus();
-    } catch {
+    } catch (err) {
       if (picking !== asked) return;
+      if (err.code === 'daily_limit') showToast(err.message);
       $('alt-failed').hidden = false;
       $('alt-retry').focus();
     } finally {
@@ -286,6 +287,8 @@ export function routeEditor({ trip, view, editable, saveLabel, savedText, inert 
       el('p', 'tw-current__name', a.name),
       el('p', 'tw-current__time', timeRange(a)),
     );
+    const credit = photoCredit(a);
+    if (credit) info.appendChild(credit);
     $('current').replaceChildren(thumb(a), info);
     history.pushState({ edit: true }, '', `${location.pathname}${location.search}#edit`);
     document.title = 'Edit Activity · Tripwise';

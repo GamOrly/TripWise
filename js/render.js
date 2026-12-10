@@ -23,12 +23,31 @@ export function riskChip(activity) {
   return chip;
 }
 
+// A photo from another site that no longer loads gives way to the default picture for the activity's type.
+export function fallbackOnError(img, item) {
+  img.addEventListener('error', () => {
+    img.src = `img/default-${['food', 'nature'].includes(item.type) ? item.type : 'attraction'}.svg`;
+    img.closest('.tw-activity, .tw-option, .tw-route, .tw-current, #activity-body')?.querySelector('.tw-credit')?.remove();
+  }, { once: true });
+}
+
+// The credit line of a photo (an activity's or a route's), or null when it needs none. A photo that was found by a
+// search, and may not show the exact place, is marked "Illustrative photo".
+export function photoCredit(item) {
+  if (!item.image_credit) return null;
+  const illustrative = item.image_source === 'commons' ? 'Illustrative photo · ' : '';
+  const line = el('span', 'tw-credit', `${illustrative}Photo: ${item.image_credit}`);
+  line.title = line.textContent;
+  return line;
+}
+
 // The activity's photo, or a sand tile with a location icon. `alt` is '' when the name is already next to it.
 export function thumb(activity, alt = activity.name) {
   if (activity.image) {
     const img = el('img', 'tw-thumb');
     img.src = activity.image;
     img.alt = alt;
+    fallbackOnError(img, activity);
     return img;
   }
   const tile = el('div', 'tw-thumb tw-thumb--placeholder');
@@ -58,6 +77,8 @@ export function activityCard(a, { onOpen, onReplace, pending = false, locked = f
   if (chip) chips.appendChild(chip);
   if (chips.children.length) top.appendChild(chips);
   text.append(top, el('span', 'tw-activity__name', a.name), el('span', 'tw-activity__why', a.reason));
+  const credit = photoCredit(a);
+  if (credit) text.appendChild(credit);
   // With "Replace activity", the card is compact: a small replace button takes the place of the ">" arrow.
   main.append(thumb(a), text);
   if (!onReplace) main.appendChild(icon('chevron-right'));
@@ -87,7 +108,13 @@ export function openActivitySheet(a, day) {
     const img = el('img', 'trip-sheet__img');
     img.src = a.image;
     img.alt = '';
+    fallbackOnError(img, a);
     body.appendChild(img);
+    const credit = photoCredit(a);
+    if (credit) {
+      credit.classList.add('tw-credit--full');
+      body.appendChild(credit);
+    }
   }
   body.appendChild(el('p', 'trip-sheet__meta', `${timeRange(a)} · ${dayLabel(day)}`));
   body.appendChild(el('p', 'trip-sheet__text', a.reason));

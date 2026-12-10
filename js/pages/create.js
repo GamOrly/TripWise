@@ -8,6 +8,8 @@ import { openSheet, fitToWindow } from '../ui.js';
 const BUDGETS = [['budget', 'Budget'], ['mid', 'Mid-range'], ['luxury', 'Luxury']];
 const TYPES = [['backpacking', 'Backpacking'], ['nature', 'Nature'], ['mixed', 'Mixed']];
 const MAX_DESTINATIONS = 2;
+// The longest trip the server plans (lib/request.js).
+const MAX_DAYS = 30;
 const LONG_TRIP_DAYS = 10;
 
 const $ = (id) => document.getElementById(id);
@@ -316,6 +318,7 @@ function check() {
   if (!start.value) fail($('start-error'), $('start-field'), start, 'Choose a start date.');
   if (!end.value) fail($('end-error'), $('end-field'), end, 'Choose an end date.');
   else if (start.value && end.value <= start.value) fail($('end-error'), $('end-field'), end, 'The end date must be after the start date.');
+  else if (start.value && (new Date(end.value) - new Date(start.value)) / 86_400_000 >= MAX_DAYS) fail($('end-error'), $('end-field'), end, `Trips can be up to ${MAX_DAYS} days.`);
 
   if (kidsYes.checked) {
     const empty = [...agesBox.querySelectorAll('select')].filter((s) => s.value === '');
@@ -406,9 +409,10 @@ form.addEventListener('submit', async (e) => {
     // Going back from Choose Your Route (button or browser) brings the same answers back.
     history.replaceState(null, '', `create.html?from=${encodeURIComponent(id)}`);
     location.href = `compare.html?id=${encodeURIComponent(id)}`;
-  } catch {
+  } catch (err) {
     setBusy(false);
     setButton('retry');
+    $('failed-text').textContent = err.code === 'daily_limit' ? err.message : "We couldn't create a route. Please try again.";
     $('failed').hidden = false;
   }
 });

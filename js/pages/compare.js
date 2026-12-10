@@ -3,6 +3,7 @@
 import { requireOwner, getTrip, selectRoute } from '../data.js';
 import { icon } from '../icons.js';
 import { fitToWindow, showToast, showLoadError } from '../ui.js';
+import { photoCredit, fallbackOnError } from '../render.js';
 
 const BUDGET_LABELS = { budget: 'Budget', mid: 'Mid-range', luxury: 'Luxury' };
 
@@ -24,6 +25,7 @@ function photo(route) {
     const img = el('img', 'tw-thumb');
     img.src = route.image;
     img.alt = '';
+    fallbackOnError(img, route);
     return img;
   }
   const tile = el('div', 'tw-thumb tw-thumb--placeholder');
@@ -70,6 +72,8 @@ function routeCard(trip, route, i) {
   bottom.append(bullets, view);
 
   card.append(top, bottom);
+  const credit = photoCredit(route);
+  if (credit) card.appendChild(credit);
   return card;
 }
 

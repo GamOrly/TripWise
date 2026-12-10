@@ -164,6 +164,9 @@ input.tw-input { width: 100%; padding: 0 14px; border: 1px solid var(--border); 
 .tw-activity__time { font: 600 12px/16px var(--font-body); color: var(--text-2); }
 .tw-activity__name { font: 600 16px/22px var(--font-body); }
 .tw-activity__why { font: 400 13px/1.4 var(--font-body); color: var(--text-2); }
+/* Photo credit: one line (the full text is in the activity's sheet). */
+.tw-credit { display: block; margin: 0; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 11px/14px var(--font-body); color: var(--text-2); }
+.tw-credit--full { white-space: normal; overflow-wrap: anywhere; }
 .tw-activity__main > .tw-icon { color: var(--text-2); }
 .tw-activity__replace { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; height: var(--control-md); border: none; border-top: 1px solid var(--divider); background: var(--teal-wash); color: var(--deep-teal); font: 600 15px/20px var(--font-body); text-decoration: none; cursor: pointer; }
 
