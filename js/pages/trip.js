@@ -6,6 +6,7 @@
 import { getTripForViewing, setShared, tripName, canEdit, canEditDetails } from '../data.js';
 import { formatRange } from '../dates.js';
 import { icon } from '../icons.js';
+import { openSheet, showToast } from '../ui.js';
 import { routeEditor } from '../editor.js';
 import { logistics } from '../logistics.js';
 
@@ -33,21 +34,61 @@ if (!found || !found.trip.plan) {
   if (owner) back.appendChild(icon('back', { size: 'lg' }));
   else back.hidden = true;
 
-  // Shared switch (owner only)
-  const share = document.getElementById('share-switch');
-  const notice = document.getElementById('share-notice');
+  // Share (owner only): a sheet with the switch, and while it is on, the link to copy or send.
+  const share = document.getElementById('share');
+  const shareSwitch = document.getElementById('share-switch');
+  const shareUrl = document.getElementById('share-url');
+  const shareSend = document.getElementById('share-send');
+  const link = `${location.origin}${location.pathname}?id=${encodeURIComponent(trip.id)}`;
   const paintShare = () => {
-    share.setAttribute('aria-checked', String(trip.is_shared));
-    notice.hidden = !trip.is_shared;
+    share.replaceChildren(icon(trip.is_shared ? 'check' : 'link', { size: 'sm' }), document.createTextNode(trip.is_shared ? 'Shared' : 'Share'));
+    shareSwitch.setAttribute('aria-checked', String(trip.is_shared));
+    document.getElementById('share-on').hidden = !trip.is_shared;
+    document.getElementById('share-off').hidden = trip.is_shared;
   };
   if (owner) {
+    shareUrl.value = link;
+    shareSend.hidden = typeof navigator.share !== 'function';
+    document.getElementById('share-icon').appendChild(icon('link', { size: 'md' }));
+    document.getElementById('share-close').appendChild(icon('close', { size: 'md' }));
     paintShare();
-    share.addEventListener('click', async () => {
-      trip = { ...trip, is_shared: (await setShared(trip.id, !trip.is_shared)).is_shared };
+    share.addEventListener('click', () => openSheet(document.getElementById('share-sheet'), { returnFocus: share }));
+    shareSwitch.addEventListener('click', async () => {
+      try {
+        trip = { ...trip, is_shared: (await setShared(trip.id, !trip.is_shared)).is_shared };
+      } catch (err) {
+        showToast(err.message);
+        return;
+      }
       paintShare();
     });
+    shareUrl.addEventListener('focus', () => shareUrl.select());
+    document.getElementById('share-copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast('Link copied.');
+      } catch {
+        // No clipboard access (older browsers): copy the selected field, or leave it selected to copy by hand.
+        shareUrl.focus();
+        shareUrl.select();
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          // ignore
+        }
+        showToast(copied ? 'Link copied.' : 'Select the link and copy it.');
+      }
+    });
+    shareSend.addEventListener('click', async () => {
+      try {
+        await navigator.share({ title: `${tripName(trip)} · Tripwise`, url: link });
+      } catch {
+        // Closed without sending: nothing to do.
+      }
+    });
   } else {
-    document.getElementById('share').hidden = true;
+    share.hidden = true;
   }
 
   let details = null;

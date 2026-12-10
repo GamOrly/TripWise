@@ -31,8 +31,8 @@ input.tw-input { flex: none; height: var(--control-md); }
 /* ---------- Sign in (screens 01, 17–22) ---------- */
 .signin {
   position: relative; min-height: 100dvh; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center;
-  padding: calc(max(var(--space-safe-top), env(safe-area-inset-top, 0px)) + 44px) var(--space-5) max(44px, env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  padding: calc(max(var(--space-safe-top), env(safe-area-inset-top, 0px)) + 24px) var(--space-5) max(32px, env(safe-area-inset-bottom, 0px));
   color: var(--text);
 }
 .signin__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 40% 0; z-index: 0; }
@@ -41,7 +41,7 @@ input.tw-input { flex: none; height: var(--control-md); }
 .signin__wordmark { margin: 0; font: 800 44px/52px var(--font-display); letter-spacing: -0.02em; }
 .signin__tagline { margin: 0; max-width: 240px; font: 500 17px/1.4 var(--font-body); }
 .signin__card {
-  position: relative; margin-top: auto; width: 100%; max-width: 430px;
+  position: relative; width: 100%; max-width: 430px;
   background: var(--surface); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lg);
   padding: var(--space-6) var(--space-5) 22px;
   display: flex; flex-direction: column; gap: var(--space-4);
@@ -96,7 +96,13 @@ input.tw-input { flex: none; height: var(--control-md); }
 .trip__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: 0 4px; }
 .trip__name { margin: 0; font: 700 28px/34px var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .trip__dates { margin: 2px 0 0; font: 400 15px/20px var(--font-body); color: var(--text-2); }
-.trip__share { padding-top: 4px; flex: none; }
+.trip__share { flex: none; }
+.share-sheet { display: flex; flex-direction: column; gap: var(--space-4); }
+.share-sheet__switch { justify-content: space-between; width: 100%; }
+.share-sheet__hint { margin: 0; font: 400 14px/1.45 var(--font-body); color: var(--text-2); }
+.share-sheet__on { display: flex; flex-direction: column; gap: var(--space-4); }
+.share-sheet__on[hidden] { display: none; }
+.share-sheet__url { font-size: 14px; color: var(--text-2); text-overflow: ellipsis; }
 .trip__day-title { margin: 0; font: 700 22px/28px var(--font-display); }
 .trip__day-title:focus { outline: none; }
 .trip__day-date { margin: 2px 0 0; font: 400 14px/20px var(--font-body); color: var(--text-2); }
@@ -252,7 +258,13 @@ button.tw-toast__action:focus-visible { outline: 2px solid var(--blush); outline
 .logi__card:not(:disabled):hover { background: var(--sand-soft); }
 .logi__card:disabled { cursor: not-allowed; }
 .logi__end > span { display: block; }
-.logi-sheet .tw-hotel__name, .logi-sheet .tw-hotel__dates { display: flex; }
+.logi-sheet .tw-hotel__name, .logi-sheet .tw-hotel__dates, .logi-sheet .tw-hotel__city, .logi-sheet .tw-hotel__warn { display: flex; }
+.tw-select--block { display: block; width: 100%; }
+.tw-select--block select { height: var(--control-md); }
+.tw-hotel__city { align-items: center; gap: 4px; font: 400 13px/18px var(--font-body); color: var(--text-2); }
+.tw-hotel__city .tw-icon { color: var(--deep-teal); }
+.tw-hotel__warn { align-items: flex-start; gap: 6px; margin-top: 4px; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--warning-light); font: 400 13px/18px var(--font-body); color: var(--warning-text); }
+.tw-hotel__warn .tw-icon { margin-top: 2px; flex: none; }
 .logi__notes { display: flex; flex-direction: column; padding: 12px 14px; background: var(--ivory); border-radius: var(--radius-md); }
 .logi__note { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .logi__link { color: var(--deep-teal); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }

@@ -14,7 +14,7 @@ import { db, arrivalHash } from './supabase.js';
 
 const STORE_KEY = 'tripwise.demo.v1';
 // Bump when the demo data itself changes (new photos, new trips): saved demo data from older versions is rebuilt.
-const SEED_VERSION = 6;
+const SEED_VERSION = 7;
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 
 // ---------- Images ----------
@@ -325,7 +325,7 @@ function buildSeed(today) {
         outbound: { date: greeceStart, time: '06:30', arrival_time: '09:05', from: 'TLV', to: 'ATH', flight_number: 'A3 929' },
         return: { date: addDays(greeceStart, 6), time: '21:15', arrival_time: '23:10', from: 'HER', to: 'TLV', flight_number: 'A3 1928' },
       },
-      hotels: [{ name: 'Electra Palace Athens', check_in: greeceStart, check_out: addDays(greeceStart, 2) }],
+      hotels: [{ name: 'Electra Palace Athens', city: 'Athens', check_in: greeceStart, check_out: addDays(greeceStart, 2) }],
     }),
     trip({
       id: 'trip-japan', destinations: ['Japan'], start_date: japanStart, end_date: japanEnd,
@@ -341,10 +341,10 @@ function buildSeed(today) {
         return: { date: japanEnd, time: '13:20', arrival_time: '19:35', from: 'KIX', to: 'TLV', flight_number: 'LY 98' },
       },
       hotels: [
-        { name: 'Hotel Gracery Shinjuku', check_in: japanStart, check_out: addDays(japanStart, 4) },
-        { name: 'Hakone Ryokan Hanaoi', check_in: addDays(japanStart, 4), check_out: addDays(japanStart, 6) },
-        { name: 'Kyoto Tower Hotel', check_in: addDays(japanStart, 6), check_out: addDays(japanStart, 9) },
-        { name: 'Cross Hotel Osaka', check_in: addDays(japanStart, 9), check_out: japanEnd },
+        { name: 'Hotel Gracery Shinjuku', city: 'Tokyo', check_in: japanStart, check_out: addDays(japanStart, 4) },
+        { name: 'Hakone Ryokan Hanaoi', city: 'Hakone', check_in: addDays(japanStart, 4), check_out: addDays(japanStart, 6) },
+        { name: 'Kyoto Tower Hotel', city: 'Kyoto', check_in: addDays(japanStart, 6), check_out: addDays(japanStart, 9) },
+        { name: 'Cross Hotel Osaka', city: 'Osaka', check_in: addDays(japanStart, 9), check_out: japanEnd },
       ],
       notes: 'Packing list: rain jackets, comfortable shoes, travel adapters.\nJR Pass info: https://www.japanrailpass.net',
     }),
@@ -750,8 +750,11 @@ export function hotelErrors(hotel) {
   const name = String(hotel?.name ?? '').trim();
   const checkIn = String(hotel?.check_in ?? '');
   const checkOut = String(hotel?.check_out ?? '');
+  const city = String(hotel?.city ?? '').trim();
   if (!name) errors.name = 'Enter the hotel name.';
   else if (name.length > HOTEL_NAME_MAX) errors.name = `Up to ${HOTEL_NAME_MAX} characters.`;
+  if (!city) errors.city = 'Choose the city.';
+  else if (city.length > HOTEL_NAME_MAX) errors.city = `Up to ${HOTEL_NAME_MAX} characters.`;
   if (!checkIn) errors.check_in = 'Enter the check-in date.';
   else if (!ISO_DATE.test(checkIn)) errors.check_in = 'Enter a valid date.';
   if (!checkOut) errors.check_out = 'Enter the check-out date.';
@@ -782,6 +785,25 @@ export async function removeFlights(id) {
   return clone(t);
 }
 
+// The cities of the trip's route, in route order, each once. The hotel form offers them first.
+export function tripCities(t) {
+  return [...new Set((t?.plan?.days || []).map((d) => d.city).filter(Boolean))];
+}
+
+// The route's other cities on the nights of a hotel (check-in up to the night before check-out), so the screen can
+// say "Your route is in Kyoto on these nights.". Empty when they match, or when the hotel has no city
+// (hotels added before the city field) or its nights are outside the route.
+export function hotelCityMismatch(t, hotel) {
+  if (!hotel?.city) return [];
+  const want = hotel.city.trim().toLowerCase();
+  const other = new Set();
+  for (const day of t?.plan?.days || []) {
+    if (!day.date || !day.city || day.date < hotel.check_in || day.date >= hotel.check_out) continue;
+    if (day.city.trim().toLowerCase() !== want) other.add(day.city);
+  }
+  return [...other];
+}
+
 const byCheckIn = (a, b) => a.check_in.localeCompare(b.check_in) || a.check_out.localeCompare(b.check_out);
 
 // Adds a hotel (index null) or changes the one at `index`. The list stays in check-in order.
@@ -789,7 +811,7 @@ export async function saveHotel(id, index, hotel) {
   const state = load();
   const t = await detailsTrip(state, id);
   invalid(hotelErrors(hotel));
-  const row = { name: hotel.name.trim(), check_in: hotel.check_in, check_out: hotel.check_out };
+  const row = { name: hotel.name.trim(), city: hotel.city.trim(), check_in: hotel.check_in, check_out: hotel.check_out };
   const hotels = [...(t.hotels || [])];
   if (index == null) hotels.push(row);
   else if (hotels[index]) hotels[index] = row;

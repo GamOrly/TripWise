@@ -5,7 +5,7 @@
 // A visitor with the link sees only the buttons of what was added. Everything from the data goes into the DOM with
 // textContent / createElement.
 
-import { saveFlights, removeFlights, saveHotel, removeHotel, saveNotes, flightErrors, hotelErrors, NOTES_MAX } from './data.js';
+import { saveFlights, removeFlights, saveHotel, removeHotel, saveNotes, flightErrors, hotelErrors, NOTES_MAX, tripCities, hotelCityMismatch } from './data.js';
 import { formatDate, daysBetween } from './dates.js';
 import { icon } from './icons.js';
 import { showToast, openSheet } from './ui.js';
@@ -228,7 +228,19 @@ export function logistics({ trip, editable, onChange }) {
     const dates = el('span', 'tw-hotel__dates');
     dates.append(icon('calendar', { size: 'sm' }),
       document.createTextNode(`${formatDate(h.check_in, { year: false })} – ${formatDate(h.check_out, { year: false })} · ${plural(nights(h), 'night')}`));
-    c.append(el('span', 'tw-hotel__name', h.name), dates);
+    c.append(el('span', 'tw-hotel__name', h.name));
+    if (h.city) {
+      const city = el('span', 'tw-hotel__city');
+      city.append(icon('location', { size: 'sm' }), document.createTextNode(h.city));
+      c.append(city);
+    }
+    c.append(dates);
+    const other = hotelCityMismatch(trip, h);
+    if (other.length) {
+      const warn = el('span', 'tw-hotel__warn');
+      warn.append(icon('alert', { size: 'sm' }), document.createTextNode(`Your route is in ${other.join(' and ')} on these nights.`));
+      c.append(warn);
+    }
     return c;
   }
 
@@ -355,7 +367,7 @@ export function logistics({ trip, editable, onChange }) {
   function fieldError(form, name, message) {
     const field = form.querySelector(`[data-field="${name}"]`);
     if (!field) return;
-    const input = field.querySelector('input');
+    const input = field.querySelector('input, select');
     const error = field.querySelector('.tw-field__error');
     field.classList.toggle('is-error', Boolean(message));
     input.setAttribute('aria-invalid', String(Boolean(message)));
@@ -367,12 +379,14 @@ export function logistics({ trip, editable, onChange }) {
   function showErrors(form, names, errors) {
     for (const name of names) fieldError(form, name, errors[name]);
     const first = names.find((n) => errors[n]);
-    if (first) form.querySelector(`[data-field="${first}"] input`)?.focus();
+    if (first) form.querySelector(`[data-field="${first}"] :is(input, select)`)?.focus();
     return Boolean(first);
   }
 
   const FLIGHT_NAMES = LEGS.flatMap(([dir]) => LEG_FIELDS.map((k) => `${dir}.${k}`));
   const HOTEL_NAMES = ['name', 'check_in', 'check_out'];
+  const HOTEL_FIELDS = ['name', 'city', 'city_other', 'check_in', 'check_out'];
+  const OTHER = '__other';
   const flightForm = $('flight-form');
   const hotelForm = $('hotel-form');
   let closeForm = null;
@@ -423,17 +437,49 @@ export function logistics({ trip, editable, onChange }) {
     const h = index == null ? {} : trip.hotels[index];
     $('hotel-title').textContent = index == null ? 'Add hotel' : 'Edit hotel';
     $('hotel-remove').hidden = index == null;
-    for (const name of HOTEL_NAMES) {
-      hotelForm.elements[name].value = h[name] || '';
-      fieldError(hotelForm, name, '');
-    }
+    for (const name of HOTEL_NAMES) hotelForm.elements[name].value = h[name] || '';
+    fillCities(h.city || '');
+    for (const name of HOTEL_FIELDS) fieldError(hotelForm, name, '');
     closeForm = openSheet($('hotel-sheet'), { returnFocus: chip('hotels') });
   }
 
+  // City: the route's cities, then "Other…", which opens a text field for a city that is not on the route.
+  const citySelect = hotelForm.elements.city;
+  const otherField = hotelForm.querySelector('[data-field="city_other"]');
+  function fillCities(current) {
+    const cities = tripCities(trip);
+    const option = (value, text) => {
+      const o = document.createElement('option');
+      o.value = value;
+      o.textContent = text;
+      return o;
+    };
+    const placeholder = option('', 'Choose a city');
+    placeholder.disabled = true;
+    citySelect.replaceChildren(placeholder, ...cities.map((c) => option(c, c)), option(OTHER, 'Other…'));
+    const onRoute = cities.includes(current);
+    citySelect.value = onRoute ? current : current ? OTHER : '';
+    hotelForm.elements.city_other.value = onRoute ? '' : current;
+    otherField.hidden = citySelect.value !== OTHER;
+  }
+  citySelect.addEventListener('change', () => {
+    otherField.hidden = citySelect.value !== OTHER;
+    fieldError(hotelForm, 'city', '');
+    if (!otherField.hidden) hotelForm.elements.city_other.focus();
+  });
+
   hotelForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const other = citySelect.value === OTHER;
     const hotel = Object.fromEntries(HOTEL_NAMES.map((n) => [n, hotelForm.elements[n].value]));
-    if (showErrors(hotelForm, HOTEL_NAMES, hotelErrors(hotel))) return;
+    hotel.city = other ? hotelForm.elements.city_other.value : citySelect.value;
+    const errors = hotelErrors(hotel);
+    // With "Other…" the city's error belongs under the text field.
+    if (other && errors.city) {
+      errors.city_other = errors.city === 'Choose the city.' ? 'Enter the city.' : errors.city;
+      delete errors.city;
+    }
+    if (showErrors(hotelForm, HOTEL_FIELDS, errors)) return;
     try {
       changed(await saveHotel(trip.id, hotelIndex, hotel));
     } catch (err) {

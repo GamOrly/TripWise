@@ -234,7 +234,7 @@ grant select, insert, update, delete on public.trips to authenticated;
 ```
 רק `date` חובה בכל כיוון שהוזן, וכל כיוון הוא רשות (`null` כשלא הוזן). `time` היא שעת ההמראה ו-`arrival_time` שעת הנחיתה (נוסף 04.11.2026), שתיהן `HH:MM` ורשות. נחיתה בשעה מוקדמת משעת ההמראה מוצגת עם "(+1)". התזכורת משתמשת ב-`outbound.date`.
 
-**מלונות (`hotels`).** מערך של `{ "name": "...", "check_in": "YYYY-MM-DD", "check_out": "YYYY-MM-DD" }`.
+**מלונות (`hotels`).** מערך של `{ "name": "...", "city": "...", "check_in": "YYYY-MM-DD", "check_out": "YYYY-MM-DD" }`. `city` נוסף ב-10.12.2026 (PRD F18): עד 80 תווים, חובה במלון חדש; מלונות ישנים בלי עיר נשארים תקינים.
 
 ---
 
