@@ -2,11 +2,12 @@
 // Anthropic. Actions: generate, replace_activity, replace_day. It never writes to the `trips` table.
 
 import { BadRequest, cacheKey, readReplacement, readTrip } from '../lib/request.js';
-import { replacementSchema, routeSchema } from '../lib/schema.js';
-import { ROUTE_ANGLES, replacementPrompt, routePrompt } from '../lib/prompt.js';
-import { InvalidOutput, checkReplacements, checkRoute } from '../lib/validate.js';
+import { routeSchema } from '../lib/schema.js';
+import { ROUTE_ANGLES, routePrompt } from '../lib/prompt.js';
+import { InvalidOutput, checkRoute } from '../lib/validate.js';
 import { ModelFailed, askModel } from '../lib/model.js';
 import { repairRoute } from '../lib/repair.js';
+import { REVIEW_VERSION, makeRouteSafe, safeReplacements } from '../lib/review.js';
 import { getUser, readCache, useAiCall, writeCache } from '../lib/store.js';
 
 const MAX_BODY = 30 * 1024;
@@ -58,6 +59,8 @@ const withDates = (routes, trip) =>
 function checkCached(routes, trip) {
   try {
     if (!Array.isArray(routes) || routes.length !== 3) return null;
+    // With children, only routes that passed the current safety review are served.
+    if (trip.youngest !== null && !routes.every((r) => r.safety_review === REVIEW_VERSION)) return null;
     const checked = routes.map((r) => checkRoute(r, trip));
     return checked.every((c) => !c.bad.length) ? checked.map((c) => c.route) : null;
   } catch {
@@ -90,10 +93,11 @@ async function generate(body, user) {
         maxTokens: 2000 + trip.days * 1000,
         check: (raw) => checkRoute(raw, trip),
       });
-      return bad.length ? repairRoute(route, bad, trip) : route;
+      const complete = bad.length ? await repairRoute(route, bad, trip) : route;
+      return trip.youngest === null ? complete : makeRouteSafe(complete, trip);
     }),
   );
-  await writeCache(key, routes);
+  await writeCache(key, trip.youngest === null ? routes : routes.map((r) => ({ ...r, safety_review: REVIEW_VERSION })));
   return { routes: withDates(routes, trip), cached: false };
 }
 
@@ -101,13 +105,7 @@ async function generate(body, user) {
 async function replace(body, user, action) {
   const wanted = readReplacement(body, action);
   await countCall(user);
-  const activities = await askModel({
-    prompt: replacementPrompt(wanted),
-    schema: replacementSchema,
-    maxTokens: 8000,
-    check: (raw) => checkReplacements(raw, wanted),
-  });
-  return { activities };
+  return { activities: await safeReplacements(wanted) };
 }
 
 async function handle(request) {
