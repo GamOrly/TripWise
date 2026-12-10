@@ -58,3 +58,9 @@
 | Performance Advisor | אין הערות |
 
 **נשאר פתוח (לא בטבלאות):** Leaked password protection של Supabase Auth (בדיקת סיסמאות שדלפו מול HaveIBeenPwned). בתוכנית החינמית ייתכן שההגדרה לא זמינה. ייבדק יחד עם ה-SMTP, לפני שמשתפים את האתר.
+
+## דחיפה (10.12.2026)
+Commit `34e3820` נדחף ל-`main`. הלינק החי לא השתנה במראה, כי אין שינוי במסכים: https://tripwise-pi-tan.vercel.app
+
+## אישור
+Milestone 2 אושר ב-10.12.2026. **פתוח להמשך:** SMTP של Gmail ו-Leaked password protection (לפני שמשתפים את האתר).
