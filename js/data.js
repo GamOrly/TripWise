@@ -496,7 +496,7 @@ export const MIN_PASSWORD = 8;
 
 const AUTH_TEXT = {
   incorrect: 'Email or password is incorrect.',
-  unconfirmed: 'Please confirm your email first. Check your inbox for the link.',
+  unconfirmed: 'Please confirm your email first. Check your inbox and spam folder for the link.',
   short: 'Use at least 8 characters.',
   samePassword: 'Choose a password that is different from your current one.',
   tooMany: 'Too many attempts. Please wait a few minutes and try again.',
