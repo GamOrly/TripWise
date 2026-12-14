@@ -1,5 +1,16 @@
 {
   "functions": {
-    "api/generate-trip.js": { "maxDuration": 300 }
+    "api/generate-trip.js": { "maxDuration": 300 },
+    "api/send-reminders.js": {
+      "maxDuration": 300,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "trip-reminders": {
+      "schedule": "0 8 * * *",
+      "timezone": "Asia/Jerusalem",
+      "function": "api/send-reminders"
+    }
   }
 }

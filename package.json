@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@anthropic-ai/sdk": "1.19.0"
+    "@anthropic-ai/sdk": "1.19.0",
+    "@vercel/schedules": "0.0.4",
+    "nodemailer": "10.6.7"
   }
 }
