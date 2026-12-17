@@ -6,6 +6,11 @@ import { icon } from './icons.js';
 
 let toastTimer = null;
 
+// The live region is on the page before any message: screen readers skip a region that arrives together with its text.
+const toastRegion = document.createElement('div');
+toastRegion.setAttribute('role', 'status');
+document.body.appendChild(toastRegion);
+
 // showToast('Trip saved to My Trips', { action: { text: 'Open', href: 'trip.html?id=…' } })
 // An action with `onClick` instead of `href` is a button (for example Undo); it closes the Toast.
 export function showToast(text, { action, duration = 4000 } = {}) {
@@ -14,8 +19,6 @@ export function showToast(text, { action, duration = 4000 } = {}) {
 
   const toast = document.createElement('div');
   toast.className = 'tw-toast';
-  toast.setAttribute('role', 'status');
-
   const check = document.createElement('span');
   check.className = 'tw-toast__check';
   check.appendChild(icon('check'));
@@ -43,7 +46,7 @@ export function showToast(text, { action, duration = 4000 } = {}) {
     link.textContent = action.text;
     toast.appendChild(link);
   }
-  document.body.appendChild(toast);
+  toastRegion.appendChild(toast);
   toastTimer = setTimeout(() => toast.remove(), duration);
   return toast;
 }
@@ -75,6 +78,9 @@ export function showLoadError() {
 }
 
 // ---------- Fit a portrait screen to the window ----------
+// On a computer the shrink has a floor: browser zoom makes the window shorter, and shrinking to fit would undo it
+// (WCAG 1.4.4). Past the floor the screen stays full size and scrolls.
+const MIN_COMPUTER_FIT = 0.85;
 // The screen keeps its phone layout and shrinks to the window's height instead of scrolling.
 // The page's CSS applies it with `zoom: var(--fit, 1)`. `computerOnly`: on touch devices it stays full size.
 // `observe`: elements whose size changes with the content (fields, messages), so the screen refits.
@@ -91,7 +97,11 @@ export function fitToWindow(page, { computerOnly = false, observe = [] } = {}) {
     // One pixel of slack, so rounding never adds a scrollbar.
     const room = window.innerHeight - 1;
     let scale = 1;
-    const fitting = !(computerOnly && !computer.matches);
+    let fitting = !(computerOnly && !computer.matches);
+    if (fitting && computer.matches && room / heightAt(1) < MIN_COMPUTER_FIT) {
+      fitting = false;
+      page.style.setProperty('--fit', '1');
+    }
     // The screen always fits, so no scrollbar: one showing up mid-measure would narrow the page and change the wrapping.
     document.documentElement.style.overflowY = fitting ? 'hidden' : '';
     if (fitting) {

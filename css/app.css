@@ -345,3 +345,16 @@ button.tw-toast__action:focus-visible { outline: 2px solid var(--blush); outline
   #details > .plan__body { grid-column: 2; grid-row: 2 / span 2; padding: var(--space-2) 0 var(--space-6); }
   #details > .tw-footer { grid-column: 1; grid-row: 3; position: sticky; top: var(--space-4); bottom: auto; margin-top: var(--space-4); padding: 0; border-top: none; background: transparent; }
 }
+
+/* ---------- Accessibility ---------- */
+/* Field borders and the off switch reach 3:1 against white and ivory (WCAG 1.4.11). */
+.tw-input, .tw-textarea, .tw-select select { --border: #8F877A; }
+.tw-switch { --switch-off: #8F877A; }
+.tw-daytabs__list { display: contents; }
+.tw-daytab[aria-current="true"] { background: var(--deep-teal); border-color: var(--deep-teal); color: var(--on-deep-teal); font-weight: 600; }
+.a11y-link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-min); padding: 0 var(--space-4); border-radius: var(--radius-pill); color: var(--deep-teal-dark); font: 500 13px/18px var(--font-body); text-decoration: underline; text-underline-offset: 2px; }
+.a11y-link--onphoto { background: var(--surface); margin-top: -12px; }
+.page .a11y-link { display: flex; width: fit-content; margin: var(--space-6) auto 0; }
+.statement h2 { margin: var(--space-6) 0 var(--space-2); font: 700 20px/26px var(--font-display); }
+.statement p, .statement li { font: 400 16px/1.6 var(--font-body); }
+.statement a { color: var(--deep-teal); }

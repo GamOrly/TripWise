@@ -82,7 +82,8 @@ export function activityCard(a, { onOpen, onReplace, pending = false, locked = f
   // With "Replace activity", the card is compact: a small replace button takes the place of the ">" arrow.
   main.append(thumb(a), text);
   if (!onReplace) main.appendChild(icon('chevron-right'));
-  main.setAttribute('aria-label', pending ? `${a.name}, not saved, details` : `${a.name}, details`);
+  const spoken = [a.name, timeRange(a), RISK_WORDS[a.risk_label], a.reason, pending && 'not saved', 'details'];
+  main.setAttribute('aria-label', spoken.filter(Boolean).join(', '));
   main.addEventListener('click', () => onOpen?.(a));
   card.appendChild(main);
   if (onReplace) {
@@ -126,7 +127,7 @@ export function openActivitySheet(a, day) {
 }
 
 // Day tabs: the first four days (the selected one takes the last slot when it is further along), and "…" for the full list.
-// Markup: #tabs (role=tablist), #day-title, #day-date, and #days-sheet with #days-list.
+// Markup: #tabs, #day-title, #day-date, and #days-sheet with #days-list.
 // `getDays()` returns the current days; `renderDay(day, index)` fills the activities.
 export function dayTabs({ getDays, renderDay }) {
   const tabs = document.getElementById('tabs');
@@ -136,6 +137,11 @@ export function dayTabs({ getDays, renderDay }) {
   function renderTabs(focusSelected = false) {
     const days = getDays();
     tabs.replaceChildren();
+    // Only the tabs are inside the tablist; "More days" is a plain button next to it.
+    const list = el('div', 'tw-daytabs__list');
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', 'Days');
+    tabs.appendChild(list);
     const shown = days.slice(0, VISIBLE_TABS).map((_, i) => i);
     if (current >= VISIBLE_TABS) shown[VISIBLE_TABS - 1] = current;
     for (const i of shown) {
@@ -153,7 +159,7 @@ export function dayTabs({ getDays, renderDay }) {
           select(next, true);
         }
       });
-      tabs.appendChild(tab);
+      list.appendChild(tab);
     }
     if (days.length > VISIBLE_TABS) {
       const more = el('button', 'tw-iconbtn tw-daytabs__more');
@@ -181,7 +187,7 @@ export function dayTabs({ getDays, renderDay }) {
     getDays().forEach((d, i) => {
       const b = el('button', 'tw-daytab', `Day ${d.day_number} · ${d.city}`);
       b.type = 'button';
-      b.setAttribute('aria-selected', String(i === current));
+      if (i === current) b.setAttribute('aria-current', 'true');
       b.addEventListener('click', () => {
         daysSheet.querySelector('[data-sheet-close]').click();
         select(i);

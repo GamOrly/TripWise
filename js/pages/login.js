@@ -12,6 +12,7 @@ const cards = {
   sent: document.getElementById('sent'),
 };
 const unconfirmed = document.getElementById('unconfirmed');
+const TITLES = { signin: 'Sign in', signup: 'Create account', forgot: 'Reset your password', sent: 'Check your email' };
 const field = (card, name) => card.querySelector(`[data-field="${name}"]`);
 const input = (card, name) => field(card, name).querySelector('input');
 
@@ -28,6 +29,7 @@ function show(name, { focus = true } = {}) {
   const email = from ? input(from, 'email').value.trim() : '';
   for (const [key, card] of Object.entries(cards)) card.hidden = key !== name;
   const card = cards[name];
+  document.title = `${TITLES[name]} · Tripwise`;
   if (card.querySelector('[data-notice]')) notice(card, null);
   if (name !== 'signin') unconfirmed.hidden = true;
   const emailField = field(card, 'email');
