@@ -57,6 +57,12 @@ export async function getTrips() {
   return query(() => db.from('trips').select('id, status, destinations, start_date, end_date, created_at').order('start_date'));
 }
 
+// Deletes one of the signed-in user's trips for good. Row Level Security refuses another user's trip.
+export async function deleteTrip(id) {
+  const rows = await query(() => db.from('trips').delete().eq('id', id).select('id'));
+  if (!rows.length) throw new Error(NOT_AVAILABLE);
+}
+
 // One of the signed-in user's trips, or null (also for another user's trip, and for an address that is not an id).
 export async function getTrip(id) {
   if (!UUID.test(id || '')) return null;

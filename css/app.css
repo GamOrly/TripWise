@@ -358,3 +358,25 @@ button.tw-toast__action:focus-visible { outline: 2px solid var(--blush); outline
 .statement h2 { margin: var(--space-6) 0 var(--space-2); font: 700 20px/26px var(--font-display); }
 .statement p, .statement li { font: 400 16px/1.6 var(--font-body); }
 .statement a { color: var(--deep-teal); }
+
+/* ---------- Delete trip (My Trips) ---------- */
+.trip-item { position: relative; }
+.trip-item__delete { position: absolute; border-radius: var(--radius-pill); color: var(--text-2); }
+.trip-item__delete:hover { color: var(--error-text); background: var(--error-light); }
+.trip-item__delete:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.trip-item--hero .trip-item__delete { top: 10px; right: 10px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.trip-item--hero .trip-item__delete:hover { background: var(--error-light); }
+.trip-item--row .tw-trip-row { padding-right: 58px; }
+.trip-item--row .trip-item__delete { top: 50%; right: 8px; transform: translateY(-50%); }
+.trip-item--row .tw-trip-row > .tw-icon { display: none; }
+/* A short question: on a tablet or computer it is a small dialog in the middle of the window. */
+#delete-sheet .tw-btn { height: var(--touch-min); }
+@media (min-width: 500px) {
+  #delete-sheet {
+    left: 50%; top: 50%; right: auto; bottom: auto; margin: 0;
+    width: 340px; max-width: calc(100vw - 48px);
+    padding: var(--space-5); border-radius: var(--radius-sheet);
+    transform: translate(-50%, -50%);
+  }
+  #delete-sheet .tw-sheet__handle { display: none; }
+}

@@ -31,5 +31,16 @@
   </div>
   <a class="a11y-link" href="accessibility.html">Accessibility</a>
 </main>
+<div class="tw-scrim" hidden></div>
+<section class="tw-sheet plan__confirm" id="delete-sheet" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-text" hidden>
+  <div class="tw-sheet__handle"></div>
+  <h2 class="tw-sheet__title" id="delete-title"></h2>
+  <p class="trip-sheet__text" id="delete-text">This can't be undone.</p>
+  <p class="tw-field__error" id="delete-error" role="alert" hidden></p>
+  <div class="plan__pair">
+    <button type="button" class="tw-btn tw-btn--primary" id="delete-confirm">Delete</button>
+    <button type="button" class="tw-btn tw-btn--outline" data-sheet-close>Cancel</button>
+  </div>
+</section>
 </body>
 </html>

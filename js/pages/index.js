@@ -1,9 +1,9 @@
 // My Trips (screens 02 and 09): the featured trip as a big card, the rest as a compact list.
 
-import { requireOwner, getTrips, signOut, tripImage, tripName } from '../data.js';
+import { requireOwner, getTrips, deleteTrip, signOut, tripImage, tripName } from '../data.js';
 import { formatRange, tripTiming, sortTrips, pickFeatured } from '../dates.js';
 import { icon } from '../icons.js';
-import { showToast, showLoadError } from '../ui.js';
+import { showToast, showLoadError, openSheet } from '../ui.js';
 
 const CHIPS = {
   current: ['tw-chip--upcoming', 'Now'],
@@ -65,6 +65,44 @@ function rowCard(trip) {
   return a;
 }
 
+// The card is a link, so its delete button sits next to it, on top.
+function withDelete(card, trip, kind, onDelete) {
+  const item = el('div', `trip-item trip-item--${kind}`);
+  const button = el('button', 'tw-iconbtn trip-item__delete');
+  button.type = 'button';
+  button.setAttribute('aria-label', `Delete ${tripName(trip)}, ${formatRange(trip.start_date, trip.end_date)}`);
+  button.appendChild(icon('trash', { size: 'md' }));
+  button.addEventListener('click', () => onDelete(trip));
+  item.append(card, button);
+  return item;
+}
+
+function askDelete(trip, done) {
+  const $ = (id) => document.getElementById(id);
+  let busy = false;
+  $('delete-title').textContent = `Delete your trip to ${tripName(trip)}?`;
+  $('delete-error').hidden = true;
+  const close = openSheet($('delete-sheet'), { beforeClose: () => !busy });
+  const confirm = $('delete-confirm');
+  confirm.onclick = async () => {
+    if (busy) return;
+    busy = true;
+    confirm.classList.add('is-busy');
+    $('delete-error').hidden = true;
+    try {
+      await deleteTrip(trip.id);
+      close();
+      done();
+    } catch {
+      $('delete-error').textContent = "We couldn't delete the trip. Please try again.";
+      $('delete-error').hidden = false;
+    } finally {
+      busy = false;
+      confirm.classList.remove('is-busy');
+    }
+  };
+}
+
 const session = await requireOwner();
 // undefined: not signed in (on the way to Sign in), or the trips could not be loaded.
 const all = session ? await getTrips().catch(showLoadError) : undefined;
@@ -84,19 +122,29 @@ if (all) {
   createLabel(document.getElementById('create-trip-empty'));
 
   const list = document.getElementById('trips');
-  if (shown.length === 0) {
-    document.getElementById('create-trip').hidden = true;
-    document.getElementById('empty-tile').appendChild(icon('location'));
-    document.getElementById('empty-badge').appendChild(icon('plane', { size: 'lg' }));
-    document.getElementById('empty').hidden = false;
-    list.hidden = true;
-  } else {
-    const featured = saved || pickFeatured(shown);
-    if (featured) list.appendChild(heroCard(featured));
+  document.getElementById('empty-tile').appendChild(icon('location'));
+  document.getElementById('empty-badge').appendChild(icon('plane', { size: 'lg' }));
+  let visible = shown;
+  const render = () => {
+    list.replaceChildren();
+    const empty = visible.length === 0;
+    document.getElementById('create-trip').hidden = empty;
+    document.getElementById('empty').hidden = !empty;
+    list.hidden = empty;
+    if (empty) return;
+    const onDelete = (trip) => askDelete(trip, () => {
+      visible = visible.filter((t) => t.id !== trip.id);
+      render();
+      showToast('Trip deleted.');
+      (list.querySelector('a') || document.getElementById('create-trip-empty')).focus();
+    });
+    const featured = visible.find((t) => t.id === saved?.id) || pickFeatured(visible);
+    if (featured) list.appendChild(withDelete(heroCard(featured), featured, 'hero', onDelete));
     const rest = el('div', 'tw-stack tw-stack--tight');
-    for (const t of shown) if (t !== featured && t.id !== featured?.id) rest.appendChild(rowCard(t));
+    for (const t of visible) if (t.id !== featured?.id) rest.appendChild(withDelete(rowCard(t), t, 'row', onDelete));
     list.appendChild(rest);
-  }
+  };
+  render();
 
   document.getElementById('sign-out').addEventListener('click', async () => {
     await signOut();
